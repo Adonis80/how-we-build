@@ -1,6 +1,6 @@
 {
   "about": "The one place a model is named (decision 0008, issue #103, on the 18 September consensus in juku-library/). Every other file asks for a role. How to ask, inspect and switch: library/model-registry.md. A switch is one edit to this file, reviewed like any other change to the gate, unless the pinned reviewer tool does not know the new model: then the pin moves in both reviewers too, proved first on a full-size read (#130). The reviewer roles are decision 0008's own assignment, except that no reader is the lead's own model, and since the bake-off of 9 October 2026 (his ask that day) reviewer-main is GLM 5.3 Flash at max. reviewer-risky is Claude Opus 5.5 at high on the Claude plan, his ruling of 9 October 2026, whole: \"opus 5.5 at hight effort only for rare risky cases\" (decision 0019), which amends for that role alone his rulings of 5 and 6 October 2026 that only open-weight models review, of 28 September that every read is at max, and of 29 September that no reader is the lead's own model. Nothing stands behind either reviewer: when one does not answer, the commit stays unread, the Chairman is told at once, and the work is to find why the connection was lost and fix it. reviewer-main's effort is the Chairman's ruling of 28 September 2026, every read at max. The max-subagent role is what every product's max subagent file is set to, his ruling of the same day (library/max-subagent.md). The conversation roles (decision 0015) are held in a chat app, never called: kind conversation, an app and a picker label in place of a provider and a credential, and the assignment recorded apart from its proof (status assigned until that seat is read back; proved names the evidence). No caller sends one a request. The session seats, lead-session and assistant (his ruling of 18 November 2026, library/session-changeover.md, An assistant relays), are a working cloud session's model, set when the session is started: no caller calls them, and .claude/size.py reads the assistant's to refuse that session a write to a repository.",
-  "version": "2026-11-19.1",
+  "version": "2026-12-05.1",
   "reviewed": "2026-09-25",
   "decision": "https://github.com/Adonis80/how-we-build/issues/103",
   "providers": {
@@ -118,6 +118,21 @@
       "checked": "2026-11-19",
       "source": "Anthropic's model id as the rulebook writer's cloud session names it, read on 19 November 2026 from that session's own transcript (every main-thread turn carries it); efforts are the session-start tool's own list (create_session's effort), read the same day"
     },
+    "google/gemini-4-neon": {
+      "name": "Gemini 4 Neon",
+      "provider": "openrouter",
+      "open_weight": false,
+      "licence": "unknown, not checked",
+      "status": "active",
+      "efforts": ["low", "high"],
+      "context_tokens": 1048576,
+      "price_usd_per_million": {"input": 3.0, "output": 15.0},
+      "max_output_tokens": 65536,
+      "limits_note": "List price on OpenRouter's public model list on 5 December 2026: 3.00 in and 15.00 out per million, cache reads 0.15. Its endpoints there are Google AI Studio and Google Vertex; one AI Studio endpoint writes at most 65,536, so that is the ceiling held here. Open weight is not claimed: the provider's page does not say so.",
+      "note": "His ruling of 5 December 2026, on the lead's spent Fable week: \"Use Gemini 4 neon Via open router as the replacement for GLM.\" It takes the coder seats; the reviewer stays on GLM 5.3 Flash until a read through Gemini has been proved, so no merge waits on an untried reader.",
+      "checked": "2026-12-05",
+      "source": "https://openrouter.ai/api/v1/models and its endpoints list for google/gemini-4-neon, read from the assistant's session on 5 December 2026"
+    },
     "z-ai/glm-5.3": {
       "name": "GLM 5.3",
       "provider": "openrouter",
@@ -212,16 +227,16 @@
       "use": "Final front-end and design review. No caller yet: a product UI change calls it in a later pull request."
     },
     "coder-fast": {
-      "model": "z-ai/glm-5.3-flash",
+      "model": "google/gemini-4-neon",
       "effort": "high",
       "fallback": {"model": "deepseek/deepseek-v4.1-flash", "effort": "high"},
       "use": "Default high-volume implementation. No caller yet: the builder is a Claude or Codex session."
     },
     "coder-max": {
-      "model": "z-ai/glm-5.3",
-      "effort": "max",
-      "fallback": {"model": "moonshotai/kimi-k3", "effort": "high"},
-      "use": "Difficult implementation. No caller yet."
+      "model": "google/gemini-4-neon",
+      "effort": "high",
+      "fallback": {"model": "z-ai/glm-5.3", "effort": "max"},
+      "use": "Difficult implementation: the cheap hands in a product's build workflow (Hemz OS, .github/workflows/glm-build.yml, reads this role). Gemini 4 Neon since his ruling of 5 December 2026 (\"Use Gemini 4 neon Via open router as the replacement for GLM\")."
     },
     "frontend-fast": {
       "model": "qwen/qwen3.8-flash",
