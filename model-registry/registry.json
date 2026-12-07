@@ -266,7 +266,7 @@
       "model": "claude-fable-5-2",
       "effort": "high",
       "fallback": {"model": "claude-opus-5-5", "effort": "high"},
-      "use": "The lead's seat in a working cloud session (a builder, the rulebook writer): the thinking and the work, rules included. No caller: a session's model is set when it is started, and `.claude/size.py` reads this role only to know the assistant apart. The fallback is his word of 19 November 2026, on the lead's weekly limit: \"if we hit further weekly fable limits we will switch to opus. 5.5\" (library/model-registry.md, *The session seats*)."
+      "use": "The lead's seat in a working cloud session (a builder, the rulebook writer): the thinking and the work, rules included. No caller: a session's model is set when it is started, and `.claude/size.py` reads this role only to know the assistant apart. The fallback is for a start the role's own model refuses at the lead's weekly limit, and the next start tries the role's own model again (his word of 7 December 2026, library/model-registry.md, *The session seats*); the fallback is his word of 19 November 2026, on the lead's weekly limit: \"if we hit further weekly fable limits we will switch to opus. 5.5\" (library/model-registry.md, *The session seats*)."
     },
     "assistant": {
       "model": "claude-sonnet-5-5",
