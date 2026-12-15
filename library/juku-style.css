@@ -127,6 +127,30 @@
   --j-option-w:318px;                 /* an option's widest: the 390px board less its left gutter, one gap and a 44px peek (the rail bleeds to the right edge), kept on a wider window */
   --j-option-pad:18px;                /* an option's inside, top and bottom (the hero total row's 18px, the rail's own) */
   --j-option-tick:14px;               /* the chosen option's tick (the kit's 14px icon, the rail's own) */
+  /* charts, calendars and their controls: his approval by picture of 15 December 2026 (R-2026-12-15e), values as the
+     team profiles [hz-], the job allocator [al-] and booking online [bk-] drew them (library/juku-style.md) */
+  --j-meter-h:4px;                    /* [.hz-meter] the today meter's height */
+  --j-col-w:22px;                     /* [.hz-col svg] a week chart's bar */
+  --j-col-h:140px;                    /* [.hz-col svg] a week chart's tallest bar */
+  --j-col-top-h:13px;                 /* [.hz-col-top] the figure over a bar, kept when blank so the bars line up */
+  --j-col-day-w:36px;                 /* [.hz-col-day] the day under a bar, its underline's width */
+  --j-day-mark-w:30px;                /* [.hz-dayb svg] a calendar day's mark under its date */
+  --j-day-mark-h:6px;
+  --j-grid-col:64px;                  /* [.hz-grid] a column a person in who-can-do-what, at its widest */
+  --j-glyph:14px;                     /* [.hz-legend svg] a mark in that grid and its legend (the kit's 14px icon) */
+  --j-glyph-stroke:1.5;               /* [.hz-g1 .hz-g0] its ring and its dash */
+  --j-dot:6px;                        /* [.hz-kind.is-risk] the red dot on a kind of work at risk */
+  --j-dim:.36;                        /* [.hz-step] a stepper's arrow at the end of what it walks (level one behind's .36) */
+  --j-swatch:10px;                    /* [.bk-key] a key's swatch; [.hz-key svg] a reading's mark */
+  --j-swatch-sm:9px;                  /* [.al-key i] the chart key's swatch */
+  --j-swatch-gap-sm:5px;              /* [.al-key i] its gap to its word */
+  --j-r-mark:1px;                     /* [.al-key i] its corners */
+  --j-dash:3 2;                       /* [.bk-day .s-kept] time kept free after an appointment, dashed */
+  --j-glance-w:104px;                 /* [.al-glance] a week glance in a row; its height is the 44px target */
+  --j-mark-soft:.75;                  /* [.al-glance] a glance's booked bar */
+  --j-stage-h:300px;                  /* [.al-stage] the week's 3-D chart */
+  --j-said-h:64px;                    /* [.al-said] the chosen bar's figures under the chart */
+  --j-nudge-w:66px;                   /* [.al-step output] a labelled stepper's value */
 }
 
 /* light — porcelain, from the shared sheet, verbatim */
@@ -359,3 +383,163 @@ button.j-row:active{background:var(--j-line-soft)}
 /* confirmation line with a green tick [.pf-ok] */
 .j-ok{display:flex;align-items:center;gap:var(--j-gap);padding:4px 0 14px var(--j-indent);font-size:var(--j-fs-body);color:var(--j-ink)}
 .j-ok svg{width:16px;height:16px;stroke:var(--j-green)}  /* path "M5 12.5l4.5 4.5L19 7.5", stroke 2.6 */
+
+/* ─── 10. CHARTS, CALENDARS AND THEIR CONTROLS ──────────────────────────── */
+/* Approved by picture, 15 December 2026: his "Proceed." (R-2026-12-15e) on three working artefacts, drawn here as they
+   drew them at 390px: the team profiles [hz-], the job allocator [al-] and booking online [bk-] (library/juku-style.md).
+   A chart's or calendar's mark is the one content that carries a fill, by meaning: sewing booked turquoise, an
+   appointment with a customer ink, time away or a promise at risk red, free time an outline, the selected bar gold.
+   A mark holds no words: an SVG shape, or an empty swatch beside its word. Every one of these is read and chosen by
+   tapping (a column, a day, a cell, a stepper); nothing needs a drag. */
+
+/* a mark in a chart or calendar, on an SVG shape [.hz-sew .hz-appt .hz-away .hz-free .hz-off; .bk-day .s-*] */
+.j-mark.is-sew{fill:var(--j-turq);stroke:none}
+.j-mark.is-appt{fill:var(--j-ink);stroke:none}
+.j-mark.is-away{fill:var(--j-red);stroke:none}          /* time away, or a promise at risk */
+.j-mark.is-on{fill:var(--j-gold);stroke:none}           /* the selected bar, as in his approved 3-D chart; gold fills nothing else */
+.j-mark.is-free{fill:none;stroke:var(--j-line-strong);stroke-width:1}
+.j-mark.is-kept{fill:none;stroke:var(--j-mute-2);stroke-width:1;stroke-dasharray:var(--j-dash)}  /* kept free after an appointment */
+.j-mark.is-off{fill:var(--j-line-strong);stroke:none}   /* a day not worked: a line at the foot */
+/* who can do what: expert a disc, can a ring, can't a dash [.hz-g2 .hz-g1 .hz-g0] */
+.j-mark.is-expert{fill:var(--j-ink)}
+.j-mark.is-can{fill:none;stroke:var(--j-ink);stroke-width:var(--j-glyph-stroke)}
+.j-mark.is-cannot{fill:none;stroke:var(--j-ghost);stroke-width:var(--j-glyph-stroke)}
+/* a key's swatch: an empty element before its word, filled as its mark [.bk-key .k-*] */
+.j-swatch{display:inline-block;width:var(--j-swatch);height:var(--j-swatch);margin-right:6px;vertical-align:-1px;border-radius:var(--j-r-control)}
+.j-swatch.is-sew{background:var(--j-turq)}
+.j-swatch.is-appt{background:var(--j-ink)}
+.j-swatch.is-away{background:var(--j-red)}
+.j-swatch.is-on{background:var(--j-gold)}
+.j-swatch.is-free{border:1px solid var(--j-line-strong)}
+.j-swatch.is-kept{border:1px dashed var(--j-mute-2)}
+
+/* the today meter: minutes booked against a day, a 4px line of marks under the name [.hz-meter] */
+.j-meter{display:block;width:100%;height:var(--j-meter-h);margin-top:var(--j-head-gap)}
+
+/* a week stepper: walks a chart or calendar a week at a time, ‹ the week › [.hz-step] */
+.j-stepper{display:flex;align-items:center;justify-content:space-between;gap:var(--j-gap);min-height:var(--j-step-h)}
+.j-stepper-label{font-size:var(--j-fs-body);color:var(--j-mute);text-align:center;flex:1}
+.j-stepper .j-icon-btn:disabled{opacity:var(--j-dim);cursor:default}
+
+/* a week chart, "how full is her week?": a column a day, each a button; --j-cols on .j-chart when not 6 [.hz-chart] */
+.j-chart{display:grid;grid-template-columns:repeat(var(--j-cols,6),minmax(0,1fr));margin-top:var(--j-head-gap)}
+.j-col{background:none;border:0;padding:var(--j-head-gap) 0 0;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:var(--j-head-gap);
+  min-height:var(--j-target);min-width:var(--j-target);cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:var(--j-r-control)}
+.j-col:active{background:var(--j-line-soft)}
+.j-col-top{font-size:var(--j-fs-lead);line-height:var(--j-lh-tight);color:var(--j-turq);min-height:var(--j-col-top-h)}   /* minutes booked */
+.j-col-top.is-quiet{color:var(--j-mute-2)}
+.j-col-top.is-over{color:var(--j-red)}
+.j-col svg{width:var(--j-col-w);height:var(--j-col-h);display:block;overflow:visible}
+.j-col-day{display:flex;flex-direction:column;align-items:center;font-size:var(--j-fs-lead);line-height:var(--j-lh-name);color:var(--j-mute-2);
+  padding-bottom:var(--j-head-gap);border-bottom:1px solid transparent;min-width:var(--j-col-day-w)}
+.j-col.is-today .j-col-day{color:var(--j-ink);font-weight:var(--j-fw-title)}
+.j-col.is-on .j-col-day{border-bottom-color:var(--j-gold)}   /* the chosen day: a gold line under it, as a tab's */
+/* the chosen day's readout under the chart: its band, then each figure (.j-reading-fig) beside its mark [.hz-read .hz-key, its <b>] */
+.j-readout{display:flex;flex-direction:column;gap:var(--j-head-gap);padding:var(--j-row-pad) 0 var(--j-head-after)}
+.j-readout-figs{display:flex;flex-wrap:wrap;gap:var(--j-head-gap) var(--j-tab-gap)}
+.j-reading{display:inline-flex;align-items:center;gap:var(--j-head-gap);font-size:var(--j-fs-lead);color:var(--j-mute)}
+.j-reading svg{width:var(--j-swatch);height:var(--j-swatch);flex:0 0 auto}
+.j-reading-fig{font-weight:var(--j-fw-medium);font-size:var(--j-fs-name);color:var(--j-turq)}
+.j-reading-fig.is-ink{color:var(--j-ink)}
+.j-reading-fig.is-red{color:var(--j-red)}
+
+/* a calendar ribbon: a week of days to tap; --j-cols when not 6 [.hz-ribbon .hz-dayb] */
+.j-ribbon{display:grid;grid-template-columns:repeat(var(--j-cols,6),minmax(0,1fr));gap:var(--j-head-gap);margin-bottom:var(--j-head-after)}
+.j-day{background:none;border:1px solid transparent;border-radius:var(--j-r-control);color:var(--j-mute-2);font:inherit;min-height:var(--j-row-h);min-width:var(--j-target);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
+.j-day-w{font-size:var(--j-fs-sub);letter-spacing:var(--j-ls-sub);text-transform:uppercase}
+.j-day-n{font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);line-height:var(--j-lh-name);color:var(--j-mute)}
+.j-day.is-today .j-day-n{color:var(--j-ink)}
+.j-day.is-on{border-color:var(--j-gold-edge)}
+.j-day.is-on .j-day-n,.j-day.is-on .j-day-w{color:var(--j-gold)}
+.j-day svg{width:var(--j-day-mark-w);height:var(--j-day-mark-h);display:block}
+
+/* who can do what: people against kinds of work; --j-cols on .j-grid when not 3 [.hz-legend .hz-grid .hz-cell] */
+.j-legend{display:flex;flex-wrap:wrap;gap:var(--j-head-gap) var(--j-tab-gap);font-size:var(--j-fs-lead);color:var(--j-mute);padding-bottom:var(--j-head-after)}
+.j-legend span{display:inline-flex;align-items:center;gap:var(--j-head-gap)}
+.j-legend svg,.j-cell svg{width:var(--j-glyph);height:var(--j-glyph);display:block}
+.j-grid{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--j-cols,3),minmax(var(--j-target),var(--j-grid-col)));align-items:center}
+.j-grid-h{font-size:var(--j-fs-lead);color:var(--j-mute);text-align:center;padding-bottom:var(--j-head-gap);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.j-kind{font-size:var(--j-fs-body);color:var(--j-ink);display:flex;align-items:center;gap:var(--j-head-gap)}
+.j-kind.is-risk::after{content:"";width:var(--j-dot);height:var(--j-dot);border-radius:50%;background:var(--j-red)}   /* a mark: at risk */
+.j-cell{background:none;border:1px solid transparent;border-radius:var(--j-r-control);min-height:var(--j-target);min-width:var(--j-target);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
+.j-cell.is-on{border-color:var(--j-gold-edge)}
+.j-add.is-cell{min-width:var(--j-target);justify-content:center}   /* a cell's Change: the kit's add, held to 44px */
+
+/* a grade choice: three choices on a row at Done's size; − and + beside a figure; a row of actions [.hz-grade .hz-adj .hz-actions] */
+.j-grade{display:flex;gap:var(--j-head-gap);flex:0 0 auto}
+.j-grade .j-btn{padding:8px 11px;font-size:var(--j-fs-ctl);min-width:var(--j-target);justify-content:center}
+.j-adjust{display:flex;gap:var(--j-head-gap);flex:0 0 auto}
+.j-actions{display:flex;gap:var(--j-gap);padding-top:var(--j-head-after)}
+.j-actions .j-btn{flex:1;justify-content:center;min-height:var(--j-step-h)}   /* a stop among them is .j-btn.j-red */
+.j-actions.is-stacked{flex-direction:column}                                    /* one above another [.bk-actions] */
+.j-actions.is-stacked .j-btn{flex:initial}
+/* tabs whose words are as short as "In", each held to the 44px target [.hz-tabs] */
+.j-tabs.is-short .j-tab{min-width:var(--j-target);text-align:left}
+/* a part set in line with rows that keep the operator column (operator 22 + gap 10) [#569's team page] */
+.j-indent{margin-left:var(--j-indent)}
+
+/* the action pick: the full-width pick as the one confirming tap, gold text and edge, no fill [.al-go] */
+.j-btn.j-go{justify-content:center;color:var(--j-gold);border-color:var(--j-gold-edge)}
+/* pick one, with its reason: full-width choices, the name left and why right [.al-opts .al-opt] */
+.j-choices{display:flex;flex-direction:column;gap:var(--j-gap)}
+.j-btn.j-choice{justify-content:space-between;align-items:center;gap:var(--j-gap);white-space:normal;text-align:left;min-height:var(--j-step-h);width:100%}
+.j-choice .j-choice-name{font-size:var(--j-fs-name);font-weight:var(--j-fw-medium)}
+.j-choice .j-choice-why{font-size:var(--j-fs-lead);color:var(--j-mute-2);text-align:right;font-weight:var(--j-fw-regular)}
+.j-choice.is-on .j-choice-why,.j-choice.j-go .j-choice-why{color:var(--j-mute)}
+.j-btn.j-choice:disabled{color:var(--j-ghost);cursor:default}
+.j-btn.j-choice:disabled .j-choice-why{color:var(--j-ghost)}
+/* a week glance in a row: a person a line, a day a bar of marks [.al-glance] */
+.j-glance{flex:0 0 auto;display:block;width:var(--j-glance-w);height:var(--j-target)}
+.j-glance .j-mark.is-sew{fill-opacity:var(--j-mark-soft)}
+/* the week's 3-D chart: his approved scene on the ground, through the gutters, labels in real text over it [.al-stage .al-lab].
+   The scene (its shapes, light, camera and the turn a drag gives it) is the product's script, its colours the marks'
+   meanings read from these tokens; with reduced motion, or no 3-D, the script draws the flat chart in the same frame. */
+.j-scene{position:relative;height:var(--j-stage-h);margin:0 calc(-1 * var(--j-gutter));touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.j-scene canvas,.j-scene svg{display:block;width:100%;height:100%}
+.j-scene-label{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:var(--j-fs-lead);font-weight:var(--j-fw-medium);color:var(--j-mute-2);pointer-events:none;white-space:nowrap}
+.j-scene-label.is-person{transform:translate(-100%,-50%);color:var(--j-mute)}
+.j-scene-label.is-on{color:var(--j-gold)}
+.j-scene-wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--j-mute-2);font-size:var(--j-fs-lead)}
+/* the chosen bar's figures, one line under the chart, never under the finger: its name (.j-said-name), then its figures [.al-said, its <b>] */
+.j-said{min-height:var(--j-said-h);margin:4px 0 0;font-size:var(--j-fs-body);line-height:var(--j-lh-lead);color:var(--j-mute)}
+.j-said-name{display:block;font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);color:var(--j-ink)}
+/* labelled steppers that walk days and people, so no drag is needed: ‹ value › (.j-nudge-value on its <output>) [.al-steps .al-step] */
+.j-nudges{display:flex;justify-content:space-between;gap:var(--j-gap);margin:6px 0 4px}
+.j-nudge{display:flex;align-items:center;gap:4px}
+.j-nudge .j-btn{min-width:var(--j-target);justify-content:center;padding:8px 0;font-size:var(--j-fs-chev)}
+.j-nudge-value{min-width:var(--j-nudge-w);text-align:center;font-size:var(--j-fs-body);font-weight:var(--j-fw-medium);color:var(--j-ink)}
+/* the chart key, one line naming each colour of a person's time [.al-key] */
+.j-key{display:flex;flex-wrap:wrap;gap:4px var(--j-gutter);margin:var(--j-head-after) 0 6px;font-size:var(--j-fs-sub);color:var(--j-mute-2)}
+.j-key .j-swatch{width:var(--j-swatch-sm);height:var(--j-swatch-sm);margin-right:var(--j-swatch-gap-sm);border-radius:var(--j-r-mark)}
+.j-key .j-swatch.is-free{border-color:var(--j-mute-2)}
+
+/* a day's times, three to a row [.bk-grid] */
+.j-times{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--j-gap);padding:var(--j-step-pad) 0 var(--j-row-pad)}
+.j-times .j-btn{padding:8px 0}
+/* the (i) beside a band, borderless, opening its hint in place under it [.bk-band .bk-hint] */
+.j-band-info{display:flex;align-items:center;justify-content:space-between}
+.j-band-info .j-icon-btn{border-color:transparent}
+.j-hint{padding:0 0 var(--j-row-pad)}
+/* a typed entry with its spaced-capitals name above it: .j-crumb over .j-field [.bk-entry] */
+.j-entry{display:flex;flex-direction:column;gap:var(--j-head-gap);padding:var(--j-row-pad) 0}
+.j-entry .j-tabs{margin-bottom:var(--j-head-gap)}
+/* a message as she receives it: from, subject, body as written, its link (.j-btn.j-go) and its address [.bk-msg] */
+.j-msg{display:flex;flex-direction:column;gap:var(--j-head-gap);padding:var(--j-row-pad) 0}
+.j-msg-subject{font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);line-height:var(--j-lh-name);color:var(--j-ink);margin:0}
+.j-msg-body{white-space:pre-line;font-size:var(--j-fs-body);line-height:var(--j-lh-lead);color:var(--j-mute);margin:var(--j-head-after) 0 0}
+.j-msg-body strong{font-weight:var(--j-fw-medium);color:var(--j-ink)}
+.j-msg-link{align-self:flex-start;margin-top:var(--j-head-after)}
+.j-msg-url{font-size:var(--j-fs-sub);color:var(--j-mute-2)}
+/* one person's day as a strip of marks, its hours (.j-strip-hour, SVG text) under it; its figures stand as rows beneath [.bk-day] */
+.j-strip{padding:var(--j-row-pad) 0}
+.j-strip svg{display:block;width:100%;height:auto;overflow:visible}
+.j-strip-hour{font-family:var(--j-body);font-size:var(--j-fs-sub);fill:var(--j-mute-2)}
+
+/* rows in these screens [.is-picked .al-ghost; booking's .is-off .is-quiet; .al-ok-line] */
+.j-row.is-picked .j-name{color:var(--j-gold)}                         /* the chosen bar's row */
+.j-row.is-off .j-name{color:var(--j-ghost)}                           /* a day that cannot be taken */
+.j-row .j-val.is-quiet{color:var(--j-mute-2);font-size:var(--j-fs-body)}   /* "Closed", "Full", "Cancelled" */
+.j-row .j-val.is-ghost{color:var(--j-ghost);font-size:var(--j-fs-body)}    /* "Not in" */
+.j-ok.is-flush{padding-left:0}                                        /* a confirmation under a pick, not under a name */

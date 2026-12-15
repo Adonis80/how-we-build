@@ -6,8 +6,10 @@ compares the rest against the agreed reference build").
 
 Its rule's one home is library/juku-style.md, *Always / Never*: content on the
 ground, never in boxes, cards, panels, borders or row dividers; the only filled
-thing is the (i) sheet, and controls carry none (his picks of 12 November 2026,
-#408: a selected choice is gold text and a gold edge, no fill).
+things are the (i) sheet and a chart's or calendar's marks, which the kit draws and
+which hold no words (his approval by picture of 15 December 2026), and controls
+carry none (his picks of 12 November 2026, #408: a selected choice is gold text and
+a gold edge, no fill).
 
   style-lock.py build PATH...   a product's screens: its own stylesheets and markup
   style-lock.py kit [ROOT]      the kit itself: library/juku-style.css loads nothing
@@ -30,12 +32,19 @@ from this repository and never copies. It flags, naming file, line and rule:
   - a utility class drawing the same (border, ring, shadow, outline, divide on
     anything but a control; bg- on anything);
   - an element dressed as a control it is not: the kit's choice classes (.j-btn,
-    .j-pick, .j-icon-btn, .j-tab) or its typed line (.j-field) on an element that
-    is no control, and a choice class on a typed field (a text input or a
-    textarea), which is drawn as .j-field.
+    .j-pick, .j-icon-btn, .j-tab, and a chart's or calendar's .j-col, .j-day and
+    .j-cell) or its typed line (.j-field) on an element that is no control, and a
+    choice class on a typed field (a text input or a textarea), which is drawn as
+    .j-field;
+  - a chart's mark made a box: the kit's marks are the one content that carries a
+    fill (his approval by picture of 15 December 2026, library/juku-style.md), and
+    the lock tells one from a card by what it holds: .j-mark only on an SVG shape
+    (rect, circle, ellipse, path, line, polyline, polygon), .j-swatch only on an
+    element with nothing inside it; a card is an element round words. A tag name
+    that is no element (a script's "x<lunch[1]") is not judged.
 A control is button, input, select, textarea, option, an element whose role is a
-control's, the kit's .j-btn, .j-pick, .j-icon-btn, .j-field, .j-tab and .j-tabs
-(the tabs' hairline is the control's own), and a :focus or :focus-visible,
+control's, the kit's .j-btn, .j-pick, .j-icon-btn, .j-field, .j-tab, .j-tabs
+(the tabs' hairline is the control's own), .j-col, .j-day and .j-cell, and a :focus or :focus-visible,
 aria-pressed, aria-selected or aria-checked state. A selector is judged by the
 element it styles, its last compound, never by a control it sits in, beside, or
 names in :not() or :has(). Zero, none and transparent draw
@@ -46,7 +55,7 @@ classList.add, setAttribute("class"), .style.border), judged as that tag (a name
 made twice, by the nearest make above the use; a made input as a typed field
 unless the script sets its type to a choice's); on an
 element it did not make, which the lock cannot name, only a fill is flagged. What
-the lock cannot see (a box drawn by an image or a canvas, a class name a script
+the lock cannot see (a swatch a script fills with words, a box drawn by an image or a canvas, a class name a script
 computes, a border a script puts on an element it did not make, a style a script
 sets any way but .style.<property> = "a string": cssText, setAttribute("style"),
 setProperty, Object.assign, a computed value) is the
@@ -68,7 +77,7 @@ NOTHING = re.compile(r"^\s*(0|0px|none|transparent|inherit|initial|unset|revert|
 CONTROL = re.compile(
     r"(^|[\s>+~(,])(button|input|select|textarea|option)\b"
     r"|\[role=['\"]?(button|tab|switch|radio|checkbox|option|slider|menuitem\w*|combobox|spinbutton)\b"
-    r"|\.j-(btn|pick|icon-btn|field|tabs?)\b"
+    r"|\.j-(btn|pick|icon-btn|field|tabs?)\b|\.j-(col|day|cell)(?![\w-])"
     r"|:focus(-visible|-within)?\b"
     r"|\[aria-(pressed|selected|checked)")
 GROUND = re.compile(r"^\s*(html|body|:root|\.j-page|\.j-screen|\.j-info|\[data-theme[^\]]*\]|:root\[data-theme[^\]]*\])\s*$")
@@ -76,7 +85,12 @@ PASSING = re.compile(r":active\b|::?(before|after)\b")  # a press's flash, a con
 TOTAL = re.compile(r"\.j-sum\b|total", re.I)
 HAIRLINE = re.compile(r"^border-(top|block-start)(-(width|style|color))?$")
 CONTROL_TAGS = {"button", "input", "select", "textarea", "option"}
-CHOICE_CLASSES = {"j-btn", "j-pick", "j-icon-btn", "j-tab"}
+CHOICE_CLASSES = {"j-btn", "j-pick", "j-icon-btn", "j-tab", "j-col", "j-day", "j-cell"}
+SVG_SHAPES = {"rect", "circle", "ellipse", "path", "line", "polyline", "polygon"}
+# the elements a mark could be made a box on: a name off this list is no element (a script's "x<lunch[1]")
+BOXES = {"div", "span", "i", "b", "em", "strong", "small", "p", "a", "li", "ul", "ol", "dl", "dt", "dd", "section",
+         "article", "aside", "header", "footer", "main", "nav", "figure", "label", "output", "button", "td", "th",
+         "tr", "table", "svg", "g", "text", "foreignobject", "img", "h1", "h2", "h3", "h4", "h5", "h6"}
 DRESS_CLASSES = CHOICE_CLASSES | {"j-field"}
 TYPED_INPUTS = {"", "text", "number", "email", "tel", "search", "url", "password", "date", "time", "datetime-local", "month", "week"}
 CONTROL_ROLE = re.compile(r"^(button|tab|switch|radio|checkbox|option|slider|menuitem\w*|combobox|spinbutton)$")
@@ -203,11 +217,16 @@ def _tokens(classes):
     return re.findall(r"[\w:\[\]/.#%()-]+", classes)
 
 
-def _class_faults(name, line, tag, control, typed, toks):
+def _class_faults(name, line, tag, control, typed, toks, empty=None):
     """The faults a class list makes on one element. tag None is an element a script dresses without
-    making it: what it is cannot be read, so only a fill, a fault on anything, is flagged."""
+    making it: what it is cannot be read, so only a fill, a fault on anything, is flagged. empty is
+    whether the element holds nothing (None where that cannot be read: a script's element)."""
     faults = []
     known = tag is not None
+    if known and "j-mark" in toks and tag in BOXES:
+        faults.append(f"{name}:{line}: a chart's mark on <{tag}>, which is no SVG shape; a mark is a shape in a chart, never a box")
+    if known and "j-swatch" in toks and empty is False and tag in BOXES:
+        faults.append(f"{name}:{line}: a key's swatch round content (<{tag}>); a swatch holds nothing, its word stands beside it")
     dressed = sorted(DRESS_CLASSES & set(toks))
     if known and dressed and not control:
         faults.append(f"{name}:{line}: <{tag}> dressed as a control it is not ('{' '.join(dressed)}'); a choice is a button, a typed line an input")
@@ -310,7 +329,8 @@ def lock_markup(text, name):
         ty = TYPE_ATTR.search(attrs)
         ty = ty.group(1).strip("\"'{}` ").lower() if ty else ""
         typed = tag == "textarea" or (tag == "input" and ty in TYPED_INPUTS)
-        faults += _class_faults(name, line, tag, control, typed, _tokens(cl.group(1)) if cl else [])
+        empty = attrs.rstrip().endswith("/") or bool(re.match(r"\s*</" + re.escape(tag) + r"\s*>", text[m.end():], re.I))
+        faults += _class_faults(name, line, tag, control, typed, _tokens(cl.group(1)) if cl else [], empty)
         if control:
             continue
         st = STYLE_ATTR.search(attrs)
@@ -491,6 +511,16 @@ def selftest():
     expect("an inline JSX nothing", mk("<div style={{ borderWidth: 0 }}>"), 0)
     expect("a <style> card", mk("<html>\n<style>\n.card{border:1px solid}\n</style>"), 1)
     expect("a markup comment", mk('<!-- <div class="border"> --><p>x</p>'), 0)
+    # A chart's marks (his approval of 15 December 2026): a fill on a shape or an empty swatch, never a box.
+    expect("a chart's mark on a shape", mk('<svg class="j-meter"><rect class="j-mark is-sew" x="0"/><path class="j-mark is-cannot" d="M3 7h7"></path></svg>'), 0)
+    expect("a chart's mark made a box", mk('<div class="j-mark is-sew">Sewing</div>'), 1)
+    expect("a key's swatch beside its word", mk('<span class="j-key"><i class="j-swatch is-sew"></i>Sewing</span><span class="j-swatch is-free" />'), 0)
+    expect("a key's swatch round words", mk('<span class="j-swatch is-away">Away all week</span>'), 1)
+    expect("a chart's column, day and cell as buttons", mk('<button class="j-col is-on"><button class="j-day is-on"><button class="j-cell is-on">'), 0)
+    expect("a div dressed as a calendar day", mk('<div class="j-day is-on">12</div>'), 1)
+    expect("a chart's column count", mk('<div class="j-chart" style="--j-cols:7">'), 0)
+    expect("a calendar day's edge", css(".j-day.is-on{border-color:var(--j-gold-edge)}.j-cell.is-on{border-color:var(--j-gold-edge)}"), 0)
+    expect("a border on a day's date", css(".j-day-n{border:1px solid}"), 1)
     # Scripts: the markup a script writes, and the classes and styles it puts on what it makes.
     js = lambda t: lock_file("t.js", t)
     expect("a card in a template string", js('root.innerHTML = `<div class="card border p-4">${x}</div>`;'), 1)
@@ -520,6 +550,9 @@ def selftest():
     expect("a style a script clears", js('const d = document.createElement("div"); d.style.border = ""; el.style.background = "";'), 0)
     expect("a script's commented-out line", js('// root.innerHTML = `<div class="border">`;\n  // d.style.background = "#111";'), 0)
     expect("a // inside a string is no comment", js('a.href = "https://x.test"; root.innerHTML = `<div class="border">`;'), 1)
+    expect("a made div given a chart's mark", js('const d = document.createElement("div"); d.className = "j-mark is-sew";'), 1)
+    expect("a comparison before a mark is no element", js("if (x<lunch[1]) s += '<rect class=\"j-mark is-sew\"/>';"), 0)
+    expect("a shape a script makes in SVG", js("const r = document.createElementNS(NS, 'rect'); r.setAttribute('class', 'j-mark is-on');"), 0)
     expect("the kit's own classes written by a script", js('root.innerHTML = `<button class="j-row"><span class="j-name">${n}</span></button><div class="j-row j-sum">`;'), 0)
     expect("script that compares, not markup", js('if (a < b && c > d) { x = "border"; }\n/* <div class="border"> */'), 0)
     if js('\n\nroot.innerHTML = `\n<div class="border">`;') != ['t.js:4: a box drawn by a utility class (\'border\' on <div>)']:
