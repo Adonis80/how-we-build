@@ -1,7 +1,0 @@
-# OneShot startup
-
-Scope: products with a merged OneShot entry. Open when: starting or resuming work in a product with a merged OneShot entry.
-
-The [commission cutover](https://github.com/Adonis80/Hemz-OS/issues/579#first-process-change--one-work-selector-and-a-bounded-patch) is a product-specific opt-in, not a new default for every repository. Before opt-in, the product's existing merged start applies, subject to any explicit hold. Draft policy, a Project, a saved prompt, a PR or a local helper cannot opt a product in.
-
-An opted-in product names its verified read-only start check in its merged `AGENTS.md`. That check identifies one fixed product revision and one approved work card for the named outcome, with the shared policy revision, owner and acceptance evidence. A claim identifies the sole lead; a handover must match the card, claim and revisions. A trusted budget reservation outside the model is required before paid execution; the value written on the card is not enforcement. If the check cannot establish those facts, or if the pause is active or unknown, stop. A supported launcher must respect that result; an unsupported one cannot launch the commissioned work. Reopening, model switching or handover cannot reset the allowance. Identification is not permission to execute. Keep mandatory reading and independent gates. See [what the work card carries](carries-sessions.md#juku-defaults).

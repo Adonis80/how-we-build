@@ -24,13 +24,12 @@ The Roadmap at roadmap.juku.pro shows them all (`library/roadmap.md`).
 
 ## What every product carries
 
-The list, and how a repository makes itself current: `library/carries-sessions.md`. A product with a merged opt-in resolves its single approved outcome through the [one-shot entry](HOW-WE-BUILD.md#one-shot-entry); this index does not commission work.
+The list, and how a repository makes itself current: `library/carries-sessions.md`.
 
 ## Where each topic lives
 
 | Page | Open when |
 |---|---|
-| `library/one-shot-entry.md`: *OneShot startup* | starting or resuming work in a product with a merged OneShot entry |
 | `library/hypersolid.md`: *HyperSolid* | a product's map or a screen is new or reworked, before code |
 | `library/juku-style.md`: *HyperSolid: the Juku style* | a screen is designed, built or reviewed, or a design brief is written |
 | `library/voice-native.md`: *Voice Native* | work touches a product's assistant or its actions, or a screen's spoken path is mapped or built |
