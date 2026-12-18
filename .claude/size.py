@@ -685,6 +685,12 @@ def guard(event, tool_name, tool_input, state, tk):
     if tk is None or event != "PreToolUse":
         return None
     name = tool_name or ""
+    g = state[3] if state else {}
+    words = (g.get("words") or "") if _ends(name, FIRE_TOOLS) else str(tool_input.get("prompt") or "")
+    if _ends(name, WORDS_TOOLS + START_TOOLS):
+        entries = tk.ticket_lines(words) or []
+        if any(tk.split(entry)[0].casefold() == "hemz-os" for entry in entries):
+            return _deny("Hemz automatic successors are disabled. Read the merged commission or HOLD.")
     if _ends(name, WORDS_TOOLS) and "prompt" in tool_input:
         faults = words_faults(tool_input.get("prompt"), tk)
         if faults:
@@ -1366,8 +1372,18 @@ def _product_cases(cases, tk, U, F, C):
             boot = _state([_first("Do the job.\n" + words), _turn(96_000, "Bash")])
             rd = lambda path: decide("PreToolUse", "Read", {"file_path": path}, boot, ptk)
             sh = lambda cmd: decide("PreToolUse", "Bash", {"command": cmd}, boot, ptk)
+            queued = (*s0[:3], {**s0[3], "words": words})
             cases += [
-                ("in a product, words with decision 0015's reads go through", decide("PreToolUse", U, {"prompt": words}, s0, ptk) is None),
+                ("Hemz trigger update cannot be armed even with a valid legacy ticket",
+                 _denied(decide("PreToolUse", U, {"prompt": words}, s0, ptk))),
+                ("Hemz stale queued successor cannot fire", _denied(guard("PreToolUse", F, {}, queued, ptk))),
+                ("Hemz HOLD ticket cannot start a direct successor",
+                 _denied(guard("PreToolUse", "mcp__claude-code-remote__create_session",
+                               {"prompt": words + "HOLD."}, s0, ptk))),
+                ("non-Hemz rulebook trigger with a valid ticket still passes",
+                 guard("PreToolUse", U, {"prompt": "Ticket:\n- " + ptk.OWN + "\n"}, s0, ptk) is None),
+            ]
+            cases += [
                 ("in a product, words reading PRODUCT.md whole are refused",
                  _denied(decide("PreToolUse", U, {"prompt": words.replace("PRODUCT.md#1", "PRODUCT.md")}, s0, ptk))),
                 ("in a product, words with no ticket are refused", _denied(decide("PreToolUse", U, {"prompt": "Build."}, s0, ptk))),
