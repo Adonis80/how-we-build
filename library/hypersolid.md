@@ -19,7 +19,7 @@ The one standard for how every screen in every product looks, and the one order 
 
 **Every handoff sized for its reader** (his ruling, 28 October 2026): the goal and only what its job needs, the rest in files it can open; a builder starts fresh from the saved design, its note and the kit, or, with no picture round, from the map's records for the jobs it builds and the kit; never the whole map or this page pasted. What must hold every time is held by a check, not memory.
 
-**Palette rule.** Dark first, contrast measured, any approved light theme kept. A few accents, each with one meaning within its product, save a sharing he approved by picture (Hemz's gold, money and actions, on the formula screen he approved on 4 November 2026; `library/juku-style.md`); colour is never the only signal or decoration. New navigation and focus treatments must not confuse business meanings; an approved use that clashes is put to him as before-and-after pictures, never silently recoloured. The hues are his, chosen by looking: the constitution's tokens are the values, this page and its kit are how they are used.
+**Palette rule.** Use approved Dark by default and measure contrast. Keep existing approved exceptions. Light is required design work. Compare labelled alternatives on the same screen and tasks. No shared Light palette is approved until he selects one by picture, then reuse it across products. A few accents, each with one meaning within its product, save a sharing he approved by picture (Hemz's gold, money and actions, on the formula screen he approved on 4 November 2026; `library/juku-style.md`); colour is never the only signal or decoration. New navigation and focus treatments must not confuse business meanings; an approved use that clashes is put to him as before-and-after pictures, never silently recoloured. The hues are his, chosen by looking: the constitution's tokens are the values, this page and its kit are how they are used.
 
 ## His look guide
 
@@ -87,6 +87,8 @@ How every screen, in every product, earns its look, and so does a prototype or p
 ### Devices
 
 19. The phone is a first-class composition, not a squeezed desktop; desktop spends its width on context, not extras. Same concepts, same order, same states on both.
+
+20. Keep totals, warnings, state and next action visible when needed. Back preserves answers and position. Prefer vertical scroll. Where product rules allow naturally horizontal content, make gestures discoverable with equivalent visible and keyboard controls. Test reduced motion and phone speed. In each brief consider a real data question for depth and a short entrance animation. Use them only where they clarify, with a flat view and exact accessible values inside the product's chart limits.
 
 ## What stays
 

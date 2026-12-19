@@ -21,11 +21,30 @@
 
 **The unit of work** is one accepted slice: a user-visible outcome with acceptance criteria, never a screen. **"Build"** is a whole instruction: use the work selector below, not a shell build command.
 
+Outside Hemz take the top ready item of `roadmap.json` (here, the top ready pull request).
+
+**OneShot for Hemz** ([migration decision](https://github.com/Adonis80/Hemz-OS/issues/579), 18–19 December 2026). This is the commissioned form of the loop below. Until the matching product entry and selector are on main, or on any mismatch, HOLD. No legacy fallback.
+
 For Hemz only, use the Commission section of its merged `AGENTS.md`. **Build** identifies one commission (a work card expressly approved on main with the current owner, product and policy revisions, and acceptance checks), or reports **HOLD** (no execution or launch). It never takes a different PR, queue item, defect, hands job or parked review. Automatic successors are disabled for Hemz at cutover; a manual handoff rechecks the same selector. A no-successor checkpoint uses the existing reason `nothing ready`. Identification is read-only and not permission to build, spend, merge or release. All safeguards and independent checks still apply.
 
 **[R-2026-12-18a](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-7853539686), 18 December 2026, 12:15 UK (Hemz cutover).** The Chairman's direction: “Make every authorised builder route reach the same merged policy, approved build card, repository revision and pause state. Retire legacy startup instructions, preserve their history and keep pricing, data, permissions and release safeguards effective.”
 
-For all other repositories, take the top ready item of `roadmap.json` (here, the top ready pull request).
+Use one stable work ID per unresolved outcome across owners, models, retries and PRs. Lock the independent example, exclusions, feature map and rollback before one complete build pass. If needed, allow one local patch to the proven cause **or** one compatible replacement of the owning brick. Never both. Recheck consumers, saved records and the journey. Stop on a repeated failure, exhausted allowance, wider impact or a second blocked read. Preserve the draft, evidence, remaining limits and last safe release. Contain live faults through the existing off switch and rollback path. Diff size never reduces price replay, independent review, data, permission or release checks.
+
+Before any paid request a trusted service outside builder control must reserve the worst case atomically for work and account, deduplicate the operation and bind each independent read to base, head, tests and environment. Count input including cache, reasoning/output, tools, retries, extra reads, children, calls, concurrency, active time, plan and cash separately. Stale or unknown capacity, missing hard bounds or uncertain completion blocks dispatch. Keep ambiguous charges reserved until reconciled. No automatic retry, fallback or top-up. An exact-head gate still needs its own passing verdict.
+
+**Session context for every role.** Start with the required reading above once per revision. For Hemz use the current Q1 record. Keep the scope below across session and model changes. An old prompt, archive or repository dump is never a brief. On HOLD return just the verified state and reason. The reviewer keeps its independent workflow selection.
+
+| Job | Include for this task | Fetch only for a named gap |
+|---|---|---|
+| CTO | Decision, constraints, risk, owner, gates and allowance | A disputed ruling or affected interface |
+| Research | Question, agreed scope, defaults, provenance and gaps | Individual studies and contrary examples |
+| Design artefact | Accepted journey, states, map, HyperSolid, kit and device constraints | Relevant tokens, examples or past picture approvals |
+| Builder | Approved card, affected brick, contracts, consumers, locked examples and checks | Reachable dependencies and a failing trace |
+| Reviewer/QA | Independent brief, exact diff, owning rules, risks, expected results and test evidence | Missing partner, counterexample or cold-read dependency |
+| Fresh handover | Revalidate the selector, owner, revisions, checkpoint, hold and remaining limits | Changed pieces and evidence for the unresolved result |
+
+Measure the rendered packet in bytes and count with the selected model's tokenizer where available. Include system and tool definitions, prior turns and attachments. Compare against the smaller of the model's usable window and session limits, reserving tool returns, reasoning, output, permitted retry and handover space before loading. A label needs its consumer and failing case. A changed interface needs each affected contract and replay. Index locally, cap each result before ingestion across shell, search and helpers, and keep full logs outside the brief. If short, narrow retrieval or stop, never omit a safeguard. Label estimates and unknown usage. The size hook below remains a ceiling where installed, never a target or evidence of a spending cap.
 
 ## The loop
 

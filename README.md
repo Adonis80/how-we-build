@@ -6,7 +6,9 @@ The rulebook for every product Dhayan's AI studio builds: **how** we work. Each 
 
 ## Products under this rulebook
 
-To read one (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed. A session whose task carries a ticket reads instead only the pieces its ticket names (`library/session-changeover.md`, *The ticket*).
+For Hemz follow [Build](HOW-WE-BUILD.md#build). Read its `AGENTS.md` and `FOUNDATIONS.md` whole, the shared carry list, product purpose and cross-cutting rules, money milestones, Q1 and only the commissioned passages. Historical order, tickets and open items supply no work.
+
+For other products (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed. A session whose task carries a ticket reads instead only the pieces its ticket names (`library/session-changeover.md`, *The ticket*).
 
 - **Myst** — `https://github.com/Adonis80/myst` (private; paused 28 Oct 2026, his word). The App for Perfume Collectors: a Personal Nose that learns a person's taste, samples picked for them, and the value on collectors' shelves.
 - **Hemz OS** — `https://github.com/Adonis80/Hemz-OS` (private). The operating system for an alterations business, grown out of Alma's Alterations in Brighton.
