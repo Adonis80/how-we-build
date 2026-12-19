@@ -26,6 +26,10 @@ three numbers below and the pages that state them
 that makes no tool call is measured too. The size is the context of the newest
 main-thread model turn in the transcript: its input, cache-write, cache-read
 and output tokens, as the model's own usage reports them.
+The figures below are ceilings. The launcher supplies JUKU_CONTEXT_LIMITS as
+JSON keyed by exact model ID with [window, reserved headroom] in tokens.
+Use the smaller of 430k and window minus reserve and scale both earlier
+thresholds down in proportion. Missing limits or usage invoke the blind lock.
 
 - After a call, from 370,000: the session is warned, on every call, that the
   line is near. At 400,000 or more with no checkpoint written since the line
@@ -163,7 +167,8 @@ the session, and the person, that it is blind and why. A fresh session's first
 call runs before its first model turn is written (shown on 12 November 2026,
 #416: this repository's session and two of Hemz OS's were refused their first
 calls): a transcript that opens holding the session's first message and no
-model turn at all is a session at its start, read as size 0, not blind. The words of a
+model turn at all is a session at its start. The raw parser records zero
+there, but a live hook without a measured turn cannot establish headroom. The words of a
 `create_trigger` or `update_trigger` are checked all the same: they are in
 the call, not the transcript.
 
@@ -256,7 +261,19 @@ def _text(content):
     return ""
 
 
-def read(transcript_path):
+def thresholds(profile):
+    """A launcher supplies [usable window, reserved headroom] for this model.
+    Scale all three bands together, rounding down. Never raise the ceilings.
+    """
+    if not (isinstance(profile, list) and len(profile) == 2 and
+            all(type(n) is int and n > 0 for n in profile)):
+        return None
+    hard = min(HARD, profile[0] - profile[1])
+    warn, line = hard * WARN // HARD, hard * LINE // HARD
+    return (warn, line, hard) if 0 < warn < line < hard else None
+
+
+def read(transcript_path, windows=None):
     """(size, checkpointed_past_line, tool_uses, guard, succeeded) or None when unreadable;
     succeeded: after that checkpoint, a successor start went through, or a checkpoint past the line
     carrying `Successor: none — <reason>` did;
@@ -268,6 +285,9 @@ def read(transcript_path):
         f = open(transcript_path, encoding="utf-8")
     except (OSError, TypeError):
         return None
+    # --now and raw transcript unit tests use no policy. The live hook always
+    # passes a mapping, including an empty one if no runtime data is available.
+    bounds = (WARN, LINE, HARD) if windows is None else None
     size = 0
     seen = False
     spoke = False     # a main-thread model turn is in the transcript, with usage or without
@@ -321,12 +341,19 @@ def read(transcript_path):
             if isinstance(m.get("model"), str) and m["model"] not in ("", "<synthetic>"):   # the platform's own notices name no model
                 guard["model"] = m["model"]
             u = m.get("usage")
-            if isinstance(u, dict):
-                n = sum(int(u.get(k) or 0) for k in
-                        ("input_tokens", "cache_creation_input_tokens",
-                         "cache_read_input_tokens", "output_tokens"))
-                if n:
-                    size, seen = n, True
+            if m.get("model") != "<synthetic>":
+                # A missing newest reading must not inherit an earlier model's
+                # window or usage. Sidechains and platform notices do not count.
+                if windows is not None:
+                    model = m.get("model")
+                    bounds = thresholds(windows.get(model)) if isinstance(model, str) and model else None
+                seen, size = False, 0
+                if isinstance(u, dict):
+                    counts = [u.get("input_tokens"), u.get("cache_creation_input_tokens", 0),
+                              u.get("cache_read_input_tokens", 0), u.get("output_tokens")]
+                    if all(type(n) is int and n >= 0 for n in counts):
+                        size = sum(counts)
+                        seen = size > 0
             content = m.get("content")
             if not isinstance(content, list):
                 continue
@@ -343,7 +370,7 @@ def read(transcript_path):
                     task_calls[c.get("id")] = dict(inp, _tool=name)
                 if _ends(name, WORDS_TOOLS) and inp.get("prompt"):
                     word_calls[c.get("id")] = inp["prompt"]
-                if size >= LINE and checkpoint_body(c.get("name"), c.get("input")) is not None:
+                if bounds and size >= bounds[1] and checkpoint_body(c.get("name"), c.get("input")) is not None:
                     pending.add(c.get("id"))
                     if names_none(checkpoint_body(c.get("name"), c.get("input"))):
                         starts.add(c.get("id"))
@@ -351,6 +378,7 @@ def read(transcript_path):
                     starts.add(c.get("id"))
     if not seen and (spoke or not asked):
         return None
+    guard["bounds"] = bounds
     guard["spoke"] = spoke
     return size, checkpointed, tool_uses, guard, succeeded
 
@@ -739,7 +767,7 @@ def owed(state, kept=False, asked=None):
     or by another hook, has not yet been asked for its successor. Kept going with no record,
     everything counts as asked, so nothing loops."""
     size, checkpointed = state[:2]
-    want = "checkpoint" if size >= LINE and not checkpointed else "successor" if checkpointed and not state[4] else None
+    want = "checkpoint" if size >= state[3]["bounds"][1] and not checkpointed else "successor" if checkpointed and not state[4] else None
     return None if kept and (not isinstance(asked, list) or want in asked) else want
 
 
@@ -798,6 +826,9 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
             return {"decision": "block", "reason": msg, "systemMessage": msg}
         return {"systemMessage": msg} if event == "Stop" else None
     size, checkpointed, tool_uses = state[:3]
+    warning, line, hard = state[3]["bounds"]
+    def label(n):
+        return f"{n//1000}k" if n % 1000 == 0 else f"{n:,}"
     k = f"{round(size / 1000)}k"
     if (event == "PreToolUse" and tk is not None and not state[3]["booted"]
             and _ends(tool_name or "", COMMENT_TOOLS)
@@ -811,19 +842,19 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
         if body is not None:
             why = size_problem(body, size) or successor_problem(body)
             return _deny(why) if why else None
-        if size < HARD or tool_name in ALWAYS:
+        if size < hard or tool_name in ALWAYS:
             return None
         if checkpointed and _ends(tool_name or "", SUCCESSOR_TOOLS):
             return None
         if checkpointed:
-            return _deny(f"size hook: {k}, past the hard stop of 430k with the checkpoint written; the only "
+            return _deny(f"size hook: {k}, past the hard stop of {label(hard)} with the checkpoint written; the only "
                          f"actions left are starting the successor (create/update/fire_trigger) and ending the turn")
-        return _deny(f"size hook: {k}, past the hard stop of 430k; every action is refused but writing "
+        return _deny(f"size hook: {k}, past the hard stop of {label(hard)}; every action is refused but writing "
                      f"the handover checkpoint, posted with the issue-comment tool (`add_issue_comment`), its first line `Checkpoint:`, with its `Size:` line")
-    demand = (f"size hook: {k}, past the 400k line. Write the handover checkpoint now "
+    demand = (f"size hook: {k}, past the {label(line)} line. Write the handover checkpoint now "
               f"(`Checkpoint:`, `Size: ... end {k} (transcript) ...`, `Planned:`, the session's link), "
-              f"then start the successor. At 430k every other action is refused.")
-    warn = f"size hook: {k}, in the warn band from 370k; the checkpoint is due at 400k: bring the work to a boundary."
+              f"then follow Build for successor eligibility. At {label(hard)} every other action is refused.")
+    warn = f"size hook: {k}, in the warn band from {label(warning)}; the checkpoint is due at {label(line)}: bring the work to a boundary."
     if event == "Stop":
         ask = owed(state, tool_input.get("stop_hook_active"), tool_input.get("asked"))
         if ask == "checkpoint":
@@ -835,11 +866,11 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
                 f"library/session-changeover.md, *A session "
                 f"starts its own successor*), or post a checkpoint whose `Successor:` line says why none starts: "
                 f"`Successor: none — nothing ready`, `— the platform refused <what>`, or `— blind`")}
-        return {"systemMessage": warn} if WARN <= size < LINE else None
+        return {"systemMessage": warn} if warning <= size < line else None
     if event == "PostToolUse":
-        if size >= LINE and not checkpointed:
+        if size >= line and not checkpointed:
             return {"decision": "block", "reason": demand}
-        if size >= WARN and not checkpointed:
+        if size >= warning and not checkpointed:
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": warn}}
         if tool_uses <= 1:
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
@@ -848,7 +879,7 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
 
 
 def blind_message(why):
-    return (f"size hook: blind, {why}; this session's size is unknown, so every call is refused but a `Checkpoint:` "
+    return (f"size hook: blind, {why}; the usable headroom is unknown, so every call is refused but a `Checkpoint:` "
             f"comment (its Size: source `unknown`, naming the blindness), loading a tool, and repairing the hook "
             f"(reading or editing `.claude/size.py` or `.claude/settings.json`, or a command that only runs `.claude/size.py`). No successor: it would be blind too.")
 
@@ -900,8 +931,14 @@ def answer(h, note=NOTE, stops=STOPS):
                 f.write(path)
         except OSError:
             pass
-        state = read(path)
-        why = f"{path} could not be opened" if not os.path.isfile(path) else f"{path} carries no usage"
+        try:
+            windows = json.loads(os.environ.get("JUKU_CONTEXT_LIMITS", "{}"))
+        except ValueError:
+            windows = {}
+        state = read(path, windows if isinstance(windows, dict) else {})
+        why = f"{path} could not be opened" if not os.path.isfile(path) else f"{path} carries no usage for the current turn"
+        if state and not state[3]["bounds"]:
+            state, why = None, "current model window or reserve is unknown"
     event = h.get("hook_event_name")
     if event != "Stop":
         return decide(event, h.get("tool_name"), h.get("tool_input"), state, _ticket(), why,
@@ -927,13 +964,13 @@ def remembered(note=NOTE):
 
 # ---- selftest ---------------------------------------------------------------
 
-def _turn(n, tool=None, body=None, sidechain=False, id=None):
+def _turn(n, tool=None, body=None, sidechain=False, id=None, model="large-fixture"):
     content = []
     if tool:
         content.append({"type": "tool_use", "id": id or "t" + str(n), "name": tool,
                         "input": {"body": body} if body is not None else {}})
     return json.dumps({"type": "assistant", "isSidechain": sidechain, "message": {
-        "content": content,
+        "content": content, "model": model,
         "usage": {"input_tokens": 2, "cache_creation_input_tokens": 1000,
                   "cache_read_input_tokens": n - 1002 - 10, "output_tokens": 10}}})
 
@@ -958,6 +995,9 @@ def _denied(a):
 
 
 def selftest():
+    # The fixtures supply the same runtime metadata as an instrumented launcher.
+    models = ["large-fixture", role_model("assistant"), role_model("lead-session")]
+    os.environ["JUKU_CONTEXT_LIMITS"] = json.dumps({m: [512000, 42000] for m in models if m})
     ok = True
     C = "mcp__github__add_issue_comment"
     good = "**Checkpoint: boundary — slice complete.**\n- `Size: cloud boot 96k end 420k (transcript) items #1 S`"
@@ -1043,7 +1083,7 @@ def selftest():
         ("and says so, loud, to the session and the person", (lambda a: a.get("decision") == "block" and
          "blind" in a.get("reason", "") and "blind" in a.get("systemMessage", ""))(decide("PostToolUse", "Bash", {}, None))),
         ("and at a turn's end", "blind" in json.dumps(decide("Stop", None, {}, None))),
-        ("a transcript holding no model turn yet is a session at its start, not blind",
+        ("the raw parser recognises a session at its start before policy checks",
          (lambda st: st is not None and st[0] == 0 and decide("PreToolUse", "Bash", {}, st) is None)(
              _state([json.dumps({"type": "user", "message": {"content": "build"}})]))),
         ("a model turn carrying no usage is still blind, after the session's first message too",
@@ -1052,6 +1092,7 @@ def selftest():
         ("a transcript holding no message at all is blind",
          _state([json.dumps({"type": "system", "subtype": "init"})]) is None),
     ]
+    _window_cases(cases, C, good)
     _band_cases(cases, C, good)
     _successor_cases(cases, C, good)
     _path_cases(cases)
@@ -1136,7 +1177,7 @@ def _relay_cases(cases):
     global ROOT
     A, Ld, G, R = "assistant-model-x", "lead-model-y", "mcp__github", "mcp__claude-code-remote"
     on = lambda *models: _state([_spoke(m) for m in models])
-    sa, sl, plain = on(A), on(Ld), _state([_turn(96_000, "Bash")])
+    sa, sl, plain = on(A), on(Ld), _state([_turn(96_000, "Bash", model=None)])
     pre = lambda tool, inp, s=sa, a=A: decide("PreToolUse", tool, inp, s, assistant=a)
     sh = lambda cmd, s=sa: pre("Bash", {"command": cmd}, s)
     home = ROOT
@@ -1203,7 +1244,7 @@ def _relay_cases(cases):
             ("a subagent's turn does not set the session's model",
              pre("Edit", page, _state([_spoke(Ld), _spoke(A, sidechain=True)])) is None),
             ("a `<synthetic>` turn is skipped, and one naming no model",
-             _denied(pre("Edit", page, _state([_spoke(A), _spoke("<synthetic>"), _spoke(""), _turn(97_000, "Bash")])))),
+             _denied(pre("Edit", page, _state([_spoke(A), _spoke("<synthetic>"), _spoke(""), _turn(97_000, "Bash", model=None)])))),
             ("the newest model turn decides: a session switched to the lead is unlocked", pre("Edit", page, on(A, Ld)) is None),
             ("and one switched to the assistant is locked", _denied(pre("Edit", page, on(Ld, A)))),
             ("after a call the assistant is answered as any session is",
@@ -1406,6 +1447,59 @@ def _product_cases(cases, tk, U, F, C):
         finally:
             ROOT = home
             os.chdir(cwd)
+
+
+def _window_cases(cases, C, good):
+    """Exercise the same entry point as a running hook, including model changes."""
+    from unittest.mock import patch
+    small = [128_000, 42_000]
+    large = [512_000, 42_000]
+    with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {
+            "JUKU_CONTEXT_LIMITS": json.dumps({"small": small, "large": large})}):
+        path, note, stops = [os.path.join(d, name) for name in ("session", "note", "stops")]
+
+        def ask(event, *turns, name="Bash", inp=None):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(turns) + "\n")
+            return answer({"hook_event_name": event, "transcript_path": path,
+                           "tool_name": name, "tool_input": inp or {}}, note, stops) or {}
+
+        pre, post = "PreToolUse", "PostToolUse"
+        begin = _spoke("large", 70_000)
+        change = _spoke("small", 80_000)
+        cp = good.replace("420k", "81k") + "\nSuccessor: none — nothing ready"
+        sent = _turn(81_000, C, cp, id="cp", model="small")
+        missing = json.loads(change)
+        del missing["message"]["usage"]
+        cases += [
+            ("small window warns at 74k and checkpoints at 80k",
+             thresholds(small) == (74000, 80000, 86000) and
+             "warn band" in json.dumps(ask(post, _spoke("small", 74000))) and
+             "80k line" in ask(post, begin, change).get("reason", "")),
+            ("small window keeps the turn for a checkpoint and recognises it",
+             ask("Stop", begin, change).get("decision") == "block" and
+             not ask(pre, begin, change, name=C, inp={"body": cp}) and
+             not ask("Stop", begin, change, sent, _result("cp")) and
+             ask("Stop", begin, change, sent, _result("cp", error=True)).get("decision") == "block"),
+            ("small hard stop denies ordinary work but allows the checkpoint",
+             not ask(pre, _spoke("small", 85999)) and _denied(ask(pre, _spoke("small", 86000))) and
+             not ask(pre, _spoke("small", 86000), name=C, inp={"body": cp.replace("81k", "86k")})),
+            ("large window keeps all three ceilings",
+             thresholds(large) == (WARN, LINE, HARD) and not ask(pre, _spoke("large", 86000)) and
+             ask(post, _spoke("large", 400000)).get("decision") == "block" and
+             _denied(ask(pre, _spoke("large", 430000)))),
+            ("unknown model or newest usage never inherits the previous reading",
+             _denied(ask(pre, begin, _spoke("unlisted"))) and _denied(ask(pre, begin, json.dumps(missing)))),
+            ("missing or exhausted reserve cannot extend a session",
+             all(thresholds(p) is None for p in (None, [1], [128000, 0], [4, 4], [True, 1], [-1, 1]))),
+        ]
+        cases.append(("no measured first turn cannot authorise work",
+                      _denied(ask(pre, _first("build")))))
+        for value in ("", "{}", "[]", "malformed"):
+            os.environ["JUKU_CONTEXT_LIMITS"] = value
+            cases.append(("unknown window stops work and permits a blind checkpoint " + repr(value),
+                          _denied(ask(pre, begin)) and "blind" in ask(post, begin).get("reason", "") and
+                          not _denied(ask(pre, begin, name=C, inp={"body": "Checkpoint: blind\nSize: unknown"}))))
 
 
 def _band_cases(cases, C, good):
@@ -1719,8 +1813,8 @@ def main():
     if sys.argv[1:2] == ["--now"]:
         p = sys.argv[2] if len(sys.argv) > 2 else remembered()
         st = read(p) if p else None
-        if st is None:
-            sys.exit("size hook: unknown, " + (f"{p} could not be read" if p else "no transcript named, and the hook has recorded none"))
+        if st is None or not st[0]:
+            sys.exit("size hook: unknown, " + (f"{p} has no current usage" if p else "no transcript named, and the hook has recorded none"))
         print(f"{round(st[0] / 1000)}k (transcript)")
         return
     try:
