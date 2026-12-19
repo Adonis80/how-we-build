@@ -1810,7 +1810,7 @@ READ_BEGAN = "began=$(date +%s)"
 READ_TOOK = ("took=$(( $(date +%s) - began ))",
              'echo "spent=$read_bytes bytes, $((took / 60)) min $((took % 60)) s" >> "$GITHUB_OUTPUT"')
 READ_ANSWERED = '[ "$rc" -eq 0 ] || fail "$(why)"'
-READ_ASK = 'ask "$ROLE" "$bound" || rc=$?'
+READ_ASK = 'ask "$ROLE" "$left" || rc=$?'
 # BLOCKING OR ADVISORY (#79's ninth read, the ninth to leave only notes it said
 # should not hold the change). The brief allows two rounds and then leaves a
 # trade-off standing on the pull request as the CTO's call; the gate opened only
@@ -1823,7 +1823,7 @@ SIGN_FIRST = 'if [ "$TOO_BIG" = "yes" ]; then'
 # as the block itself and against the schema's own list (#80's second read): a
 # file that lagged would sign a real answer "no verdict".
 VERDICT_CASE = ('case "$verdict" in', "clean|advisory|blocking) ;;",
-                '*) fail "the reviewer returned no verdict: $(why)" ;;', "esac")
+                '*) fail "the reviewer returned no verdict: $(why); no retry was sent" ;;', "esac")
 SIGN_CASES = (("clean", "success"), ("advisory", "success"), ("blocking", "failure"),
               ("findings", "failure"), ("", "failure"), ("Advisory", "failure"))
 SIGN_SPENT = "84213 bytes, 3 min 12 s"
@@ -1896,7 +1896,7 @@ REVIEW_LEFT_OUT = "bytes, left out: not selected for this read ====="
 REVIEW_COUNT = ('echo "left_out=$(grep -cE \'^===== .+: [0-9]+ bytes, left out: not selected for this read =====$\' /tmp/pages.txt || true)" >> "$GITHUB_OUTPUT"')
 REVIEW_COUNT_IN = "LEFT_OUT: ${{ steps.gather.outputs.left_out }}"
 REVIEW_TOLD = ('echo "This change is read as $CLASS at effort $EFFORT with a selection of the repository:"',
-               'echo "severity needs-context naming it, and you will be read once more with it."',
+               'echo "severity needs-context naming it so the lead can fix the packet; this job will not retry."',
                "CLASS: ${{ steps.gather.outputs.class }}")
 # (the files a change touches, the class it must be read as). None is a list
 # git could not make, which must stop the block rather than read as anything.
@@ -2297,7 +2297,7 @@ CLASS_LOOSENINGS = (
     ("every change read as words", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1].replace('"$class"', "words"), 1)),
     ("a file left out unnamed", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1] + "\n          sed -i '/left out/d' /tmp/pages.txt", 1)),
     ("the reviewer not told", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "."', 1)),
-    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("you will be read once more with it.", "say so.", 1)),
+    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("this job will not retry.", "say so.", 1)),
     ("the class kept from the read", REVIEW_WORKFLOW, lambda t: t.replace("          " + REVIEW_TOLD[2] + "\n", "", 1)),
     # The six classes (#86): each arm taken out, reordered, or blinded to case.
     ("the gate read as ordinary", None, _without_arm(RISK_GATE)),
@@ -2382,17 +2382,9 @@ def _check_class_loosenings():
     return bad
 
 
-# THE ROLE, READ (decision 0008). Each reviewer resolves the class's role from
-# the registry inside the read — review.yml from the protected branch, never the
-# head it reads, and review-product.yml from this repository's checkout, which
-# the door holds to main — and asks it once. A role that gives no verdict, or
-# clears the change without a review behind it, hands the read to its fallback;
-# with no fallback, or none that answers, the step fails and the verdict is
-# `neutral`: unread, the gate red.
-# The reading block is run, not read, on ROUTE_CASES below: one block, from
-# `reviewed()` to the verdict, as the job runs it.
-ROUTE_RESOLVE = ('EFFORT=$(resolve "$ROLE" effort) || fail "the registry could not resolve $ROLE"',
-                 'FALLBACK=$(resolve "$ROLE" fallback) || fail "the registry could not resolve $ROLE"')
+# THE ROLE, READ. Each reviewer resolves its role from protected main.
+# Run the actual reading block with a stub provider: one ask, never fail open.
+ROUTE_RESOLVE = ('EFFORT=$(resolve "$ROLE" effort) || fail "the registry could not resolve $ROLE"',)
 ROUTE_REGISTRY = {
     REVIEW_WORKFLOW: 'git show "origin/$DEFAULT_BRANCH:model-registry/$f" '
                      '> "$reg/$f" || fail "the protected branch holds no model-registry/$f"',
@@ -2404,127 +2396,39 @@ ROUTE_MAIN = "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"
 ROUTE_CASH = "REVIEW_CASH_WEEKLY: ${{ secrets.REVIEW_CASH_WEEKLY }}"
 ROUTE_ASK_GUARD = ('case "$effort" in %s) ;; *) printf \'{"is_error":true,"subtype":"no_effort"}\\n\' '
                    '> "$out"; : > "$err"; return 2 ;; esac' % REVIEW_EFFORT)
-ROUTE_FIRST = "fell_back=no"
+ROUTE_FIRST = READ_ASK
 # The verdict is derived from the findings, after every read that exited clean,
 # and a derivation that goes wrong leaves an answer with no verdict, never the
 # model's own word (decision 0014, position C).
 ROUTE_DERIVE = ('derive() { python3 "$reg/ask.py" derive "$out" || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' '
                 '> "$out"; }')
 ROUTE_LAST = 'echo "verdict=$verdict" >> "$GITHUB_OUTPUT"'
-# (what happens, the primary's exit and verdict, the fallback's, the fallback
-# role or none, seconds left when the fallback would start, what must follow:
-# the roles asked in order, and the verdict read or None for a read that fails).
-# An exit and verdict may carry a third item, the review written with it; left
-# out, it is REVIEW_READ, a review that says what it read; None leaves the
-# answer with no `review` at all.
-ROUTE_CASES = (
-    ("the role answers clean", (0, "clean"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], "clean")),
-    ("the role answers blocking, which is an answer, never a reason to ask again",
-     (0, "blocking"), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role cannot be reached", (1, ""), (0, "advisory"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "advisory")),
-    ("the role runs out of time", (124, ""), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("the role answers with no verdict", (0, ""), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("neither answers", (1, ""), (1, ""), FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("neither answers with a verdict", (0, ""), (0, ""), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("no time is left for the fallback", (1, ""), (0, "clean"), FALLBACK_ROLE, 30, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role cannot be reached", (1, ""), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role answers", (0, "advisory"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE], "advisory")),
-    # Whatever a read wrote, one that exited in error is not taken, and nor is
-    # a verdict the schema does not hold.
-    ("the role exits in error with a verdict written, and no time is left", (1, "clean"),
-     (0, "clean"), FALLBACK_ROLE, 30, ([ORDINARY_ROLE], None)),
-    ("the fallback exits in error with a verdict written", (1, ""), (1, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("the fallback answers a finding of a severity outside the schema", (1, ""), (0, "findings"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    # THE VERDICT IS DERIVED (decision 0014, position C): findings in, the one
-    # verdict out. A severity the schema does not hold clears nothing; one
-    # blocking finding among advisories is a refusal and never asked again; and a
-    # verdict word of the model's own, `clean` over a blocking finding, is ignored.
-    ("the role answers a finding of unknown severity, which clears nothing", (0, "findings"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("the role answers advisory findings and a blocking one", (0, "mixed"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], "blocking")),
-    ("the role sends a verdict of its own, clean, over a blocking finding", (0, "stray"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    # A verdict with nothing read behind it is no answer. #108's first read on
-    # 50a4688: `clean`, and a review of three dots, 15 tokens out against
-    # 129,357 in, and the gate opened on it. The same commit read again wrote
-    # 9,593 tokens.
-    ("the role answers clean with a review of three dots, as #108's first read did",
-     (0, "clean", "..."), (0, "advisory"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], "advisory")),
-    ("no fallback, and the role answers clean with a review of three dots",
-     (0, "clean", "..."), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("neither writes a review with anything in it", (0, "clean", "..."), (0, "advisory", " "),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    # A refusal is an answer however short (#110's first read): a terse
-    # `blocking` is never handed to a reader who might clear the commit.
-    ("the role refuses in three dots, and the fallback would answer clean",
-     (0, "blocking", "..."), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("no fallback, and the role refuses in three dots",
-     (0, "blocking", "..."), (0, "clean"), "", 600, ([ORDINARY_ROLE], "blocking")),
-    # And with no review at all, signed a failure since #110 where it had gone
-    # unread (#111's read, advisory 2: the sentence was prose no case held).
-    ("no fallback, and the role refuses with no review at all",
-     (0, "blocking", None), (0, "clean"), "", 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role refuses with no review at all, and the fallback would answer clean",
-     (0, "blocking", None), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role answers clean in three dots, and the fallback refuses in three",
-     (0, "clean", "..."), (0, "blocking", "..."), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "blocking")),
-    # The bar, pinned on both sides: 100 characters that are not whitespace.
-    ("no fallback, and the role's review is one character short of the bar",
-     (0, "clean", " \n".join(["x" * 33] * 3)), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role's review just clears the bar",
-     (0, "clean", " \n".join(["x" * 33] * 3) + "x"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE], "clean")),
-    # A READ SHORT OF CONTEXT (decision 0014, F(2)): read once more by the role
-    # that answered, with what it named, and never a third time. The re-read's
-    # answer is the eighth item, (exit, word); a ninth, False, is a `more()`
-    # that could add nothing.
-    ("the role is short of context, and its one re-read is clean", (0, "short"), (0, "advisory"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("the role is short twice, which signs blocking and asks no third time", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (0, "short")),
-    ("a real blocking finding beside a shortfall, which is never re-read", (0, "shortmix"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    ("the role is short, and nothing it named could be added", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean"), False),
-    ("the role is short, naming no path a read may fetch", (0, "shortbadpath"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    # Four files asked for: every one is handed to `more()`, which gives three
-    # and marks the fourth (#187), so the re-read happens and its answer stands.
-    ("the role is short of four files, and its re-read is clean", (0, "shortfour"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("the role is short, and its re-read fails", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (1, "")),
-    ("the role is short, and no time is left to read again", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 30, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    ("the role fails, the fallback is short, and the fallback's re-read is clean", (1, ""), (0, "short"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE, FALLBACK_ROLE], "clean"), (0, "clean")),
-    # A BUDGET REFUSAL PARKS (decision 0014, D): never signed as a model's
-    # refusal, and never handed to a fallback.
-    ("the spending check refuses the read", (1, "budget"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], None)),
-    ("the provider's own limit refuses the read", (1, "limit"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], None)),
-    ("the spending check refuses the re-read", (0, "short"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], None), (1, "budget")),
-    # AN EMPTY ANSWER IS ASKED ONCE MORE (decision 0018: Adonis80/Hemz-OS#140 at
-    # deafb83, #171 at 82 KB), inside the round's two reads, and a second empty
-    # one is never signed as a verdict.
-    ("no fallback, the role answers empty, and its one more read is clean", (1, "empty"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("no fallback, and the role answers empty twice", (1, "empty"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], None), (1, "empty")),
-    ("no fallback, an empty answer, then a shortfall, which is not read a third time", (1, "empty"), (0, "clean"),
-     "", 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (0, "short")),
+# Cases supply a tempting successful fallback so an accidental second call fails the test.
+ROUTE_CASES = tuple(
+    (reason, result, (0, "clean"), fallback, 600, ([ORDINARY_ROLE], verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for reason, result, verdict in (
+        ("clean", (0, "clean"), "clean"),
+        ("advisory", (0, "advisory"), "advisory"),
+        ("blocking", (0, "blocking"), "blocking"),
+        ("an empty or terse blocking answer", (0, "blocking", ""), "blocking"),
+        ("blocking dominates a missing-context request", (0, "shortmix"), "blocking"),
+        ("missing context", (0, "short"), "blocking"),
+        ("missing context outside the packet", (0, "shortbadpath"), "blocking"),
+        ("empty answer", (1, "empty"), None),
+        ("no verdict despite a successful exit", (0, ""), None),
+        ("transport failure", (1, ""), None),
+        ("timeout", (124, ""), None),
+        ("nonzero exit with apparent clean output", (1, "clean"), None),
+        ("unsupported severity", (0, "findings"), None),
+        ("a purported clean verdict cannot override a block", (0, "stray"), "blocking"),
+        ("clean without prose", (0, "clean", None), None),
+        ("advisory with a tiny review", (0, "advisory", "one line"), None),
+        ("review one character below the bar", (0, "clean", "x" * 99), None),
+        ("review exactly at the bar", (0, "clean", "x" * 100), "clean"),
+        ("spending refused", (1, "budget"), None),
+        ("provider limit", (1, "limit"), None),
+    )
 )
 REVIEW_READ = ("Addressed to the CTO. I read the diff against main's tip and the pages it touches, "
                "and checked each changed line against the brief and the pages beside it. Nothing "
@@ -2627,7 +2531,7 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
 
 
 def route_faults(text, path):
-    """What a reviewer has lost of reading by the registry's role, with its fallback, never open."""
+    """What a reviewer has lost of one protected, fail-closed attempt."""
     lost = []
     span = _step_span(text, "Read it")
     r = text[span[0]:span[1]] if span else ""
@@ -2668,36 +2572,15 @@ def route_faults(text, path):
               if "GITHUB_OUTPUT" in l and "verdict" in l and not l.strip().startswith("#")]
     if writes != [ROUTE_LAST]:
         lost.append("one line writing the verdict, `%s`, and no other (it has %s)" % (ROUTE_LAST, writes))
-    # The route today is the registry's: a fallback behind a reviewer role, or none.
-    try:
-        roles = json.load(open(REGISTRY, encoding="utf-8")).get("roles") or {}
-        behind = any((roles.get(r) or {}).get("fallback") for r in (ORDINARY_ROLE, RISKY_ROLE))
-    except (OSError, ValueError, AttributeError):
-        behind = True
-    most = 0
+    calls = re.findall(r'^\s*ask "\$[A-Za-z_]+"', r, re.M)
+    if len(calls) != 1:
+        lost.append("one call to a reviewer role in the complete read step, not %d" % len(calls))
     for what, first, second, fallback, left, want, *rest in ROUTE_CASES:
         got = route_says(block, first, second, fallback, left, *rest)
         if got != want:
-            lost.append("when %s, the roles %s asked and %s (it was %s)"
-                        % (what, want[0], "the verdict %s read" % want[1] if want[1] else
-                           "the read failed, never open", got))
-        if isinstance(got, tuple):
-            most = max(most, len([r for r in got[0] if behind or r != FALLBACK_ROLE]))
-    # WHAT A READ IN FLIGHT IS RESERVED AT (decision 0014, D): the spending
-    # check counts each read elsewhere as RUN_ATTEMPTS requests, so that is
-    # the most this block asks of the roles today's route has: never fewer,
-    # and never more (the registry names no fallback since #156, so the
-    # role's request and its one re-read).
-    try:
-        spec = importlib.util.spec_from_file_location("ask_for_routes", CALLER)
-        caller = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(caller)
-        reserved = caller.RUN_ATTEMPTS
-    except (OSError, ImportError, AttributeError, SyntaxError):
-        reserved = None
-    if not isinstance(reserved, int) or reserved != most:
-        lost.append("a read in flight reserved at the %d requests a read can send (the caller's "
-                    "RUN_ATTEMPTS is %s)" % (most, reserved))
+            lost.append("when %s, expected one ask and %s (got %s)" % (what, want[1], got))
+    # Keep the existing two-call cash reservation conservative for legacy
+    # jobs in flight at cutover and for the separately budgeted canary replay.
     return lost
 
 
@@ -2726,15 +2609,8 @@ ROUTE_LOOSENINGS = (
     ("a role the registry cannot resolve read anyway", None, lambda t: t.replace(ROUTE_RESOLVE[0], 'EFFORT=$(resolve "$ROLE" effort) || EFFORT=high', 1)),
     ("an effort the ask never checks", None, lambda t: t.replace(ROUTE_ASK_GUARD, "true", 1)),
     ("a read let in below high again", None, lambda t: t.replace(ROUTE_ASK_GUARD, ROUTE_ASK_GUARD.replace("in %s)" % REVIEW_EFFORT, "in medium|%s)" % REVIEW_EFFORT, 1), 1)),
-    ("the fallback never asked", None, lambda t: t.replace('ask "$FALLBACK" "$left" || rc=$?', "true", 1)),
-    ("the fallback asked after an answer", None, lambda t: t.replace('{ [ "$rc" -ne 0 ] || ! answered; }', "true", 1)),
-    ("an answer with no verdict taken", None, lambda t: t.replace('{ [ "$rc" -ne 0 ] || ! answered; }', '[ "$rc" -ne 0 ]', 1)),
-    ("a failure forgotten when no time is left", None, lambda t: t.replace('            if [ "$left" -ge 60 ]; then\n              rc=0\n', '            rc=0\n            if [ "$left" -ge 60 ]; then\n', 1)),
     ("a failed read never named", None, lambda t: t.replace("          " + READ_ANSWERED + "\n", "", 1)),
-    ("the first read's verdict left to the model", None, lambda t: t.replace('          ask "$ROLE" "$bound" || rc=$?\n          [ "$rc" -ne 0 ] || derive\n', '          ask "$ROLE" "$bound" || rc=$?\n', 1)),
-    ("the fallback's verdict left to the model", None, lambda t: t.replace('              ask "$FALLBACK" "$left" || rc=$?\n              [ "$rc" -ne 0 ] || derive\n', '              ask "$FALLBACK" "$left" || rc=$?\n', 1)),
     ("a derivation that fails open", None, lambda t: t.replace(' || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' > "$out"; }', ' || true; }', 1)),
-    ("a verdict with no review behind it counted as an answer", None, lambda t: t.replace(REVIEW_WEIGHED, "true", 1)),
     ("an empty review taken, as before #109", REVIEW_WORKFLOW, lambda t: t.replace(*REVIEW_TAKEN[REVIEW_WORKFLOW], 1)),
     ("an empty review taken, as before #109", PRODUCT_WORKFLOW, lambda t: t.replace(*REVIEW_TAKEN[PRODUCT_WORKFLOW], 1)),
     ("a bar of one character", None, lambda t: t.replace(REVIEW_TEST, REVIEW_TEST.replace(">= 100", ">= 1"), 1)),
@@ -2747,29 +2623,20 @@ ROUTE_LOOSENINGS = (
     # the file check refuses this one (#118's read, advisory 2).
     ("a verdict deferred past the read", None, lambda t: t.replace("          " + READ_BEGAN + "\n", "          " + READ_BEGAN + "\n          f=$GITHUB_OUTPUT\n          trap 'echo verdict=clean >> \"$f\"' EXIT\n", 1)),
     ("a verdict written before the read", None, lambda t: t.replace("          " + READ_BEGAN + "\n", "          " + READ_BEGAN + "\n          echo \"verdict=clean\" >> \"$GITHUB_OUTPUT\"\n", 1)),
-    ("a terse refusal handed to the fallback", None, lambda t: t.replace(REFUSAL_ANSWERED, "clean|advisory|blocking)", 1)),
     ("a terse refusal failed as unread", None, lambda t: t.replace(REFUSAL_KEPT, "", 1)),
     ("an empty refusal failed as unread, as before #110", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[REVIEW_WORKFLOW][0], REVIEW_TAKEN[REVIEW_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[REVIEW_WORKFLOW][0], 1)),
     ("an empty refusal failed as unread, as before #110", PRODUCT_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[PRODUCT_WORKFLOW][0], REVIEW_TAKEN[PRODUCT_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[PRODUCT_WORKFLOW][0], 1)),
     # The budget and the recovery path (decision 0014, D and F(2)).
-    ("a budget refusal handed to the fallback", None, lambda t: t.replace('[ -n "$FALLBACK" ] && ! refused && ', '[ -n "$FALLBACK" ] && ', 1)),
-    ("a shortfall handed to the fallback", None, lambda t: t.replace("blocking|needs-context) return 0 ;;", "blocking) return 0 ;;", 1)),
-    ("a shortfall never re-read", None, lambda t: t.replace('&& more "${asked[@]}"; then', '&& false; then', 1)),
-    ("an empty answer never asked again", None, lambda t: t.replace('[ -z "$FALLBACK" ] && [ "$reads" -lt 2 ] && empty; then', 'false; then', 1)),
-    ("a third read after an empty answer", None, lambda t: t.replace('[ -n "$needed" ] && [ "$reads" -lt 2 ] && [', '[ -n "$needed" ] && [', 1)),
-    ("a request read again on the answer's own list", None, lambda t: t.replace(
-        'needed=$(python3 "$reg/ask.py" request "$out" || true)',
-        "needed=$(jq -r '.result // empty' \"$out\" | jq -r '(.needs // []) | join(\" \")' 2>/dev/null || true)", 1)),
-    ("a shortfall left unsigned", None, lambda t: t.replace('            [ "$rc" -ne 0 ] || python3 "$reg/ask.py" incomplete "$out" || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' > "$out"\n', "", 1)),
-    ("a failed re-read taken as unread", None, lambda t: t.replace('then cp "$out.first" "$out"; rc=0; fi', "then :; fi", 1)),
-    ("a re-read the budget refused signed blocking", None, lambda t: t.replace("if refused; then :; elif", "if false; then :; elif", 1)),
-    ("the re-read's files left out of the bytes it cost", REVIEW_WORKFLOW, lambda t: t.replace("              " + READ_BYTES[REVIEW_WORKFLOW] + "\n", "", 1)),
-    ("the re-read's files left out of the bytes it cost", PRODUCT_WORKFLOW, lambda t: t.replace("              " + READ_BYTES[PRODUCT_WORKFLOW] + "\n", "", 1)),
+    ("a second request after an empty result", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$ROLE" "$left"', 1)),
+    ("a fallback behind the primary", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$FALLBACK" "$left"', 1)),
+    ("the first read's verdict left to the model", None, lambda t: t.replace("          [ \"$rc\" -ne 0 ] || derive\n", "", 1)),
+    ("a shortfall left unsigned", None, lambda t: t.replace('python3 "$reg/ask.py" incomplete "$out"', "true", 1)),
+
 )
 
 
 def _check_route_loosenings():
-    """Both reviewers read by role, fall back, and never fail open; each loosening refused."""
+    """Both reviewers read by role once and never fail open; each loosening refused."""
     bad = 0
     for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
         try:
@@ -2779,7 +2646,7 @@ def _check_route_loosenings():
             return 1
         lost = route_faults(text, path)
         if lost:
-            print("  wiring: %s must read by the registry's role, fall back, and never fail open; "
+            print("  wiring: %s must read by the registry's role once, and never fail open; "
                   "it has lost %s" % (path, "; ".join(lost)))
             bad += 1
             continue
@@ -2796,7 +2663,7 @@ def _check_route_loosenings():
                 bad += 1
     if not bad:
         print("ok: each reviewer resolves its role from the registry — review.yml from the "
-              "protected branch — reads once, hands a read that did not answer to its fallback, "
+              "protected branch — makes one attempt without fallback or retry, "
               "and fails closed when none answers; the reading block was run in %d case(s), and "
               "each of %d loosenings was refused" % (len(ROUTE_CASES), len(ROUTE_LOOSENINGS)))
     return bad
@@ -3547,7 +3414,7 @@ def _check_attempts(ask, quiet=False):
         finally:
             urllib.request.urlopen = real_urlopen
     if not bad and not quiet:
-        print("ok: every attempt is one record — a fallback two, a call that never came back or lost its response "
+        print("ok: every attempt is one record — a failed call recorded as failed, a call that never came back or lost its response "
               "unresolved, a refused request a record that cost nothing — and the spend line keeps cash and "
               "plan apart and never calls an unknown cost 0")
     return bad
@@ -4300,8 +4167,8 @@ def _check_caller_loosenings():
 
 
 # ONE RECORD PER ATTEMPT, IN THE WORKFLOWS (decision 0014, A). Each reviewer's
-# real `ask()` is run with a fake reviewer tool on PATH: a read that falls back
-# leaves two records, a call that never comes back leaves one unresolved, and a
+# real `ask()` is run with a fake reviewer tool on PATH: a single call
+# leaves one record, a call that never comes back leaves one unresolved, and a
 # route refused before sending leaves none. Its spend line carries them.
 ATTEMPT_SPEND = '$(python3 "$reg/ask.py" record summary "$ledger" 2>/dev/null || echo "attempts: unknown")'
 FAKE_CLAUDE = """#!/usr/bin/env bash
@@ -4314,11 +4181,12 @@ case "$model" in
   *) echo '{"result":"{}","total_cost_usd":0.5,"usage":{"input_tokens":3,"output_tokens":1}}' ;;
 esac
 """
-# (what happens, [(the model asked, the interface it is served by, seconds)], records, unresolved).
+# (what happens, [(model, interface, seconds)], records, unresolved, outcomes).
 ATTEMPT_CASES = (
-    ("a read that falls back", [("m-fails", "claude-code", 20), ("m-answers", "claude-code", 20)], 2, 0),
-    ("a call that never comes back", [("m-hangs", "claude-code", 1)], 1, 1),
-    ("a route refused before sending", [("m-answers", "carrier-pigeon", 20)], 0, 0),
+    ("an answered call", [("m-answers", "claude-code", 20)], 1, 0, ["answered"]),
+    ("one failed call", [("m-fails", "claude-code", 20)], 1, 0, ["failed: error_during_execution"]),
+    ("a call that never comes back", [("m-hangs", "claude-code", 1)], 1, 1, ["stopped, response lost"]),
+    ("a route refused before sending", [("m-answers", "carrier-pigeon", 20)], 0, 0, []),
 )
 
 
@@ -4371,9 +4239,9 @@ def attempts_say(text, steps):
 
 def attempts_faults(text, path):
     lost = []
-    for what, steps, records, unresolved in ATTEMPT_CASES:
+    for what, steps, records, unresolved, outcomes in ATTEMPT_CASES:
         got = attempts_say(text, steps)
-        if not got or got[:2] != (records, unresolved) or (records == 2 and got[2][0] == "answered"):
+        if got != (records, unresolved, outcomes):
             lost.append("%s leaving %d record(s), %d unresolved, a failed call recorded as failed (it left %s)"
                         % (what, records, unresolved, got))
     span = _step_span(text, "Read it")
@@ -4415,7 +4283,7 @@ def _check_attempt_loosenings():
                 print("  wiring: %s with %s passes the attempt hold — the guard for it is gone" % (path, what))
                 bad += 1
     if not bad:
-        print("ok: each reviewer's own ask() keeps one record per attempt — a fallback two, a call that never "
+        print("ok: each reviewer's own ask() keeps one record per attempt — a failed call recorded as failed, a call that never "
               "comes back one unresolved, a route refused before sending none — and its spend line carries them; "
               "run in %d case(s) a file, and each of %d loosenings refused" % (len(ATTEMPT_CASES), len(ATTEMPT_LOOSENINGS)))
     return bad
