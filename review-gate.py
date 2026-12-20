@@ -2439,7 +2439,8 @@ ROUTE_CASES = tuple(
         ("blocking", (0, "blocking"), "blocking"), ("mixed", (0, "shortmix"), "blocking"),
         ("still incomplete", (0, "short"), "blocking"), ("timeout", (124, ""), "blocking"),
         ("blank", (0, ""), "blocking"), ("too brief", (0, "clean", "tiny"), "blocking"),
-        ("budget refused", (1, "budget"), "blocking"))
+        ("budget refused", (1, "budget"), "parked-budget"),
+        ("provider refused after dispatch", (1, "limit"), "blocking"))
 ) + (("too late to continue", (0, "short"), (0, "clean"), "", 10, ([ORDINARY_ROLE], "blocking")),)
 REVIEW_READ = ("Addressed to the CTO. I read the diff against main's tip and the pages it touches, "
                "and checked each changed line against the brief and the pages beside it. Nothing "
@@ -2460,7 +2461,13 @@ def route_says(block, first, second, fallback, left):
             set -euo pipefail
             out='{d}/resp.json'; err='{d}/err.txt'; : > "$err"
             fail() {{ echo "failed: $1"; exit 3; }}
-            why() {{ echo "a reason"; }}
+            why() {{
+              if [ "$(jq -r '.subtype // empty' "$out")" = budget_refused ]; then
+                echo "budget refused: the slice parks"
+              else
+                echo "a reason"
+              fi
+            }}
             ledger='{d}/attempts.jsonl'
             ask() {{
               role=$1 model="model-of-$1" effort=high
@@ -2496,6 +2503,11 @@ def route_says(block, first, second, fallback, left):
               else
                 printf '{{"is_error":true,"subtype":"x"}}\\n' > "$out"
               fi
+              if [ "$F_V" = budget ] || [ "$F_V" = limit ]; then
+                local attempt
+                attempt=$(python3 '{reg}/ask.py' record open "$ledger" "$role" "$model" claude-code)
+                python3 '{reg}/ask.py' record close "$ledger" "$attempt" "$r" "$out"
+              fi
               return "$r"
             }}
             limit=25 STARTED=$(( $(date +%s) - limit * 60 + {left} ))
@@ -2526,12 +2538,19 @@ def route_says(block, first, second, fallback, left):
             spent = ([l.split("=", 1)[1].split()[0] for l in open(out, encoding="utf-8").read().splitlines()
                       if l.startswith("spent=")] if os.path.exists(out) else [])
             sent = sum(os.path.getsize(os.path.join(d, f)) for f in ("prompt.txt", "system.txt"))
+            spend_text = open(out, encoding="utf-8").read() if os.path.exists(out) else ""
         except (OSError, subprocess.SubprocessError):
             return None
     # WHAT IS SIGNED IS WHAT WAS WRITTEN (#111's second read, advisory). *Sign the
     # verdict* reads the `verdict=` line in $GITHUB_OUTPUT, not the shell's
     # variable, so a case holds the file: one line, saying what the read said,
     # and none at all from a read that failed.
+    if len(asked) == 2 and second[1] == "budget" and p.returncode == 3 and not written:
+        required = ("failed: budget refused:", "100 bytes and 9 tokens in, 2 tokens out, cost 0.01 USD",
+                    "plan: answered, 0.01 USD", "plan: budget refused, 0 USD",
+                    "cash, all attempts: 0 USD", "unresolved: 0")
+        return asked, ("parked-budget" if all(x in p.stdout + spend_text for x in required)
+                       else "lost first usage or claimed objection on pre-send refusal")
     if spent and spent != [str(sent if len(asked) > 1 else 100)]:
         return asked, "spent %s bytes, not the %d the last request was sent" % (spent, sent)
     done = re.search(r"^done: (\w+)$", p.stdout, re.M)
@@ -2586,7 +2605,10 @@ def route_faults(text, path):
         lost.append("one line writing the verdict, `%s`, and no other (it has %s)" % (ROUTE_LAST, writes))
     calls = re.findall(r'^\s*ask "\$[A-Za-z_]+"', r, re.M)
     import runpy
-    reserved = runpy.run_path(CALLER)["RUN_ATTEMPTS"]
+    caller = runpy.run_path(CALLER)
+    reserved = caller["RUN_ATTEMPTS"]
+    if r.count('echo "' + caller["EVIDENCE_GUIDANCE"] + '"') != 1:
+        lost.append("the protected caller's exact evidence scope is promised in the prompt")
     if (type(reserved) is not int or reserved != 2 or [c.strip() for c in calls] != ['ask "$ROLE"'] * reserved
             or r.count(READ_ASK) != reserved or r.count('python3 -IB "$reg/ask.py" supplement') != 1):
         lost.append("one primary and at most one evidence continuation, both reserved and on the same role")
@@ -2640,6 +2662,7 @@ ROUTE_LOOSENINGS = (
     ("the first read's verdict left to the model", None, lambda t: t.replace("          [ \"$rc\" -ne 0 ] || derive\n", "", 1)),
     ("the continuation left to the model", None, lambda t: t.replace('                [ "$rc" -ne 0 ] || derive', '                :', 1)),
     ("missing evidence treated as available", None, lambda t: t.replace('if python3 -IB "$reg/ask.py" supplement', 'if true || python3 -IB "$reg/ask.py" supplement', 1)),
+    ("a pre-send budget refusal signed as an objection", None, lambda t: t.replace('python3 "$reg/ask.py" record continuation-budget-refused "$ledger"; then', 'false; then', 1)),
     ("a shortfall left unsigned", None, lambda t: t.replace('python3 "$reg/ask.py" incomplete "$out"', "true", 1)),
 
 )
@@ -2657,7 +2680,10 @@ def _check_evidence():
         (root / "link.md").symlink_to("policy.md")
         (root / "secrets.md").write_text("out of scope")
         (root / "large.md").write_text("z"*200001)
-        git("add", "policy.md", "link.md", "secrets.md", "large.md")
+        outside_scope = ("schema.sql", "config.json", "config.toml", "schema.cjs", "auth-token.ts")
+        for filename in outside_scope:
+            (root / filename).write_text("out of scope")
+        git("add", "policy.md", "link.md", "secrets.md", "large.md", *outside_scope)
         git("-c", "user.email=test@example.invalid", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
             "commit", "-qm", "fixture")
         head = git("rev-parse", "HEAD")
@@ -2670,7 +2696,8 @@ def _check_evidence():
                                (["policy.md"], "0"*40, False), (["policy.md#Absent"], head, False),
                                (["policy.md", "link.md"], head, False), (["secrets.md"], head, False),
                                (["../key"], head, False), (["large.md"], head, False),
-                               (["policy.md"]*4, head, False), (["policy.md"], head, False)):
+                               (["policy.md"]*4, head, False), (["policy.md"], head, False),
+                               *(([filename], head, False) for filename in outside_scope)):
             result = dict(verdict="needs-context", findings=[dict(severity="needs-context")],
                           needs=names, review="context required")
             answer.write_text(json.dumps(dict(result=json.dumps(result))))
@@ -2684,7 +2711,44 @@ def _check_evidence():
                      ("Excluded." in actual) != (names == ["policy.md"]))):
                 print("  wiring: evidence mismatch for", names)
                 return 1
-        print("ok: one complete supplement from pinned blobs or no addition")
+        # Public rules may supplement a product, but the pinned product wins
+        # where it owns the path, and the public fallback cannot escape library/.
+        with tempfile.TemporaryDirectory() as shared:
+            other = Path(shared)
+            (other / "library").mkdir()
+            (other / "library" / "checklist.md").write_text("Shared-only fixture.")
+            (other / "library" / "entry.md").write_text("Shadowed shared fixture.")
+            (other / "outside.md").write_text("Not a public library page.")
+            (root / "library").mkdir()
+            (root / "library" / "entry.md").write_text("Product fixture.")
+            def commit_repo(cwd):
+                subprocess.run(["git", "-C", str(cwd), "init", "-q"], check=True)
+                subprocess.run(["git", "-C", str(cwd), "add", "."], check=True)
+                subprocess.run(["git", "-C", str(cwd), "-c", "user.email=test@example.invalid",
+                                "-c", "user.name=Test", "-c", "commit.gpgsign=false", "commit",
+                                "-qm", "fallback fixture"], check=True)
+            commit_repo(other)
+            git("add", "library/" + "entry.md")
+            git("-c", "user.email=test@example.invalid", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
+                "commit", "-qm", "product fixture")
+            for path, expected, absent in (
+                    ("library/" + "checklist.md", "rulebook: library/" + "checklist.md", ""),
+                    ("library/" + "entry.md", "Product fixture.", "Shadowed shared fixture."),
+                    ("outside.md", "", "Not a public library page.")):
+                result = dict(verdict="needs-context", findings=[dict(severity="needs-context")],
+                              needs=[path], review="context required")
+                answer.write_text(json.dumps(dict(result=json.dumps(result))))
+                prompt.write_text("original")
+                system.write_text("brief")
+                task = subprocess.run([sys.executable, "-IB", CALLER, "supplement", str(answer), directory,
+                                       git("rev-parse", "HEAD"), str(prompt), str(system), shared],
+                                      timeout=15)
+                actual = prompt.read_text()
+                if ((bool(expected) != (task.returncode == 0)) or (expected and expected not in actual)
+                        or (absent and absent in actual) or (not expected and actual != "original")):
+                    print("  wiring: product fallback mismatch for", path)
+                    return 1
+        print("ok: one complete supplement from pinned blobs or no addition, including product fallback")
         return 0
 
 

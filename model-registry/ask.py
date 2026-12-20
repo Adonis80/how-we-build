@@ -743,6 +743,18 @@ def unsent(ledger):
     return bool(got) and all(a.get("closed") and not a.get("sent", True) for a in got)
 
 
+def continuation_budget_refused(ledger):
+    """Only a completed local pre-send refusal after one answered read."""
+    got = attempts(ledger)
+    if len(got) != 2:
+        return False
+    first, last = got
+    return (first.get("closed") and first.get("settled") and first.get("sent")
+            and first.get("outcome") == "answered" and last.get("closed") and last.get("settled")
+            and last.get("sent") is False and last.get("cost") == 0
+            and last.get("outcome") == "budget refused")
+
+
 def _usd(x):
     return ("%.6f" % x).rstrip("0").rstrip(".") if _number(x) else "unknown"
 
@@ -803,6 +815,18 @@ def request_file(path):
     return 0
 
 
+EVIDENCE_EXTENSIONS = "md|py|sh|yml|yaml|js|mjs|ts|tsx|jsx|html|css"
+EVIDENCE_GUIDANCE = (
+    "Use exact paths for omitted, regular tracked text files only: "
+    + ", ".join("." + ext for ext in EVIDENCE_EXTENSIONS.split("|"))
+    + " or the root roadmap.json. Do not request secret-like names, hidden paths "
+      "(except .github/workflows/), or evidence you already have. A product may also name an "
+      "omitted public library/*.md page. If essential evidence falls outside this scope, say so "
+      "as needs-context: this read stays incomplete; a lead must narrow or prepare a reviewable "
+      "slice, not substitute evidence inside the review."
+)
+
+
 def supplement(answer, root, revision, prompt, system, rulebook=None):
     """Add only complete evidence from the exact Git tree. Never execute a head file."""
     from pathlib import Path
@@ -832,7 +856,7 @@ def supplement(answer, root, revision, prompt, system, rulebook=None):
         visible = path.removeprefix(".github/workflows/")
         if (want == UNFETCHABLE or any(not part or part.startswith(".") for part in visible.split("/")) or
                 re.search(r"(?i)(?:^|[./_-])(?:secrets?|credentials?|passwords?|tokens?|private[_-]?key)(?:[./_-]|$)", path) or
-                not re.fullmatch(r"[A-Za-z0-9._/-]+\.(md|py|sh|yml|yaml|js|mjs|ts|tsx|jsx|html|css)|roadmap\.json", path)):
+                not re.fullmatch(rf"[A-Za-z0-9._/-]+\.({EVIDENCE_EXTENSIONS})|roadmap\.json", path)):
             raise ValueError("file outside approved scope")
         source, ref, label = root, revision, ""
         row = git("ls-tree", "-z", ref, "--", path)
@@ -858,6 +882,9 @@ def supplement(answer, root, revision, prompt, system, rulebook=None):
 
 
 def main(argv):
+    if argv[1:] == ["evidence-guidance"]:
+        print(EVIDENCE_GUIDANCE)
+        return 0
     if len(argv) in (7, 8) and argv[1] == "supplement":
         try:
             supplement(*argv[2:])
@@ -890,6 +917,8 @@ def main(argv):
         if argv[2] == "summary" and len(argv) == 4:
             print(summary(argv[3]))
             return 0
+        if argv[2] == "continuation-budget-refused" and len(argv) == 4:
+            return 0 if continuation_budget_refused(argv[3]) else 1
         if argv[2] == "unsent" and len(argv) == 4:
             return 0 if unsent(argv[3]) else 1
     if len(argv) != 6:
