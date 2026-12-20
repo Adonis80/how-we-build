@@ -2451,7 +2451,6 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
             fail() {{ echo "failed: $1"; exit 3; }}
             why() {{ echo "a reason"; }}
             ledger='{d}/attempts.jsonl'
-            more() {{ [ -z "$MORE_FAILS" ] && printf '%0120d' 0 >> '{d}/prompt.txt'; }}
             ask() {{
               role=$1 model="model-of-$1" effort=high
               echo "$1" >> '{d}/asked'
@@ -2509,8 +2508,7 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
             out = os.path.join(d, "out")
             written = ([l.split("=", 1)[1] for l in open(out, encoding="utf-8").read().splitlines()
                         if l.startswith("verdict=")] if os.path.exists(out) else [])
-            # The bytes the spend line says, against what the last request was
-            # sent: a re-read carries the files `more()` added.
+            # The bytes the spend line says, against the request actually sent.
             spent = ([l.split("=", 1)[1].split()[0] for l in open(out, encoding="utf-8").read().splitlines()
                       if l.startswith("spent=")] if os.path.exists(out) else [])
             sent = sum(os.path.getsize(os.path.join(d, f)) for f in ("prompt.txt", "system.txt"))
@@ -4289,197 +4287,6 @@ def _check_attempt_loosenings():
     return bad
 
 
-# THE FILES A SHORT READ ASKED FOR (decision 0014, F(2)), each reviewer's real
-# `more()` run on a made-up head: a plain path that exists is added, a path out
-# of the repository or of odd characters is never tried, a missing one is named,
-# the re-read stops at three files and 200 KB, naming what it left out, and
-# with nothing added there is no re-read. What can be given is given and the
-# rest marked, so the re-read sees what it still lacks (#187; before, one name
-# that could not be met cancelled the re-read, and #181 parked three rounds on
-# `build-board.yml` without its folder and a unit the selector could not find).
-# (what is asked, whether a re-read follows, files added, markers it must write, paths never named).
-# huge.py is the size review-gate.py was when the break test of 8 October 2026
-# asked for it beside a small file.
-MORE_TREE = {"a.md": "page a\n", "big.md": "x" * 150000 + "\n", "b.md": "y" * 100000 + "\n",
-             "huge.py": "z" * 479081 + "\n", "c.md": "page c\n", "d.md": "page d\n",
-             "gate.py": "def wanted():\n    return 'the unit asked for'\n\n\ndef other():\n    return 'not asked'\n"
-                        + "x = %r\n" % ("w" * 300000),
-             "small.py": "def one():\n    return 'the small file whole'\n",
-             "page.html": "<p>function wanted() {}</p>\n<script>\nfunction wanted() {\n  return 'the unit asked for';\n}\n"
-                          "function other() {\n  return 'not asked';\n}\n</script>\n",
-             "twice.js": "function twice() { return 1; }\nfunction twice() { return 2; }\n",
-             "docs/deep/only.md": "the one page of that name\n", "notonly.md": "a name that merely ends the same\n",
-             "x/same.md": "one of two\n", "y/same.md": "two of two\n"}
-# Each case: what, the files asked for, whether it is read again, the files it
-# adds, words the prompt must hold, words it must not.
-MORE_CASES = (
-    ("a page that exists", ["a.md"], True, {"a.md"}, (), ()),
-    ("nothing asked for", [], False, set(), (), ()),
-    ("every file asked for, each whole", ["a.md", "b.md", "c.md"], True, {"a.md", "b.md", "c.md"}, (), ()),
-    # A name a read may not fetch is counted, never echoed, so the re-read knows
-    # part of its request was dropped without the prompt carrying the name.
-    ("paths out of the repository or of odd characters", ["../a.md", "/etc/passwd", "a b.md"], False, set(),
-     ("3 name(s) that are not paths a read may fetch: not given",), ("../a.md", "/etc/passwd", "a b.md")),
-    ("a good file beside a path a read may not fetch", ["a.md", "../a.md"], True, {"a.md"},
-     ("1 name(s) that are not paths a read may fetch: not given",), ("../a.md",)),
-    ("a good file beside the caller's stand-in for one", ["a.md", "?"], True, {"a.md"},
-     ("1 name(s) that are not paths a read may fetch: not given",), ()),
-    ("a file the change does not have", ["missing.md"], False, set(), ("missing.md: not in this change",), ()),
-    ("more than the re-read holds", ["big.md", "b.md"], True, {"big.md"},
-     ("b.md: 100001 bytes, left out: past the re-read limit",), ()),
-    ("a fourth file, past the three a re-read holds", ["a.md", "c.md", "d.md", "b.md"], True, {"a.md", "c.md", "d.md"},
-     ("b.md: left out: past the three files a re-read holds",), ("yyyy",)),
-    ("a small file and a missing one: the small one given, the missing one named", ["a.md", "missing.md"], True,
-     {"a.md"}, ("missing.md: not in this change",), ()),
-    ("a small file and a 479,082-byte one: the small one given, the large one named", ["a.md", "huge.py"], True,
-     {"a.md"}, ("huge.py: 479082 bytes, left out: past the re-read limit",), ("zzzz",)),
-    # One unit of a large file, alone (decision 0018): what a reader asks for
-    # instead of the file, met whole, and nothing of the file beside it.
-    ("one function of a large file", ["gate.py#wanted"], True, {"gate.py#wanted"}, ("the unit asked for",),
-     ("not asked", "wwww")),
-    ("a unit a small file does not have: the file whole", ["small.py#missing"], True, {"small.py"},
-     ("small.py#missing: no such unit; small.py whole", "the small file whole"), ()),
-    ("a unit a large file does not have: the file named, not given", ["a.md", "gate.py#missing"], True, {"a.md"},
-     ("gate.py#missing: no such unit; gate.py whole",
-      "gate.py: %d bytes, left out: past the re-read limit" % len(MORE_TREE["gate.py"])), ("wwww",)),
-    ("a unit of a path out of the repository", ["../gate.py#wanted"], False, set(), (), ("the unit asked for",)),
-    # One function of a page's script (#217): that definition alone; one the
-    # selector cannot settle, the file whole, marked with why in one line.
-    ("one function of a page's script", ["page.html#wanted"], True, {"page.html#wanted"}, ("the unit asked for",),
-     ("not asked", "<p>")),
-    ("a function defined twice: the file whole, and why", ["twice.js#twice"], True, {"twice.js"},
-     ("twice.js#twice: no such unit; twice.js whole; 2 definitions of that name",), ()),
-    # A name without its folder (#181's `build-board.yml`): the one file of that
-    # name, or nothing when two share it.
-    ("a name without its folder, which one file has", ["only.md"], True, {"docs/deep/only.md"},
-     ("the one page of that name",), ("merely ends the same",)),
-    ("a name without its folder, which two files share", ["same.md"], False, set(), ("same.md: not in this change",),
-     ("one of two", "two of two")),
-    ("a unit of a name without its folder", ["deep/only.md#x"], True, {"docs/deep/only.md"},
-     ("docs/deep/only.md#x: no such unit; docs/deep/only.md whole",), ()),
-    # Two names for one file take one slot: the file is given once and the second name says so.
-    ("a unit the file lacks, and the file", ["small.py#missing", "small.py", "a.md", "c.md"], True,
-     {"small.py", "a.md", "c.md"}, ("small.py: given above",), ("past the three files",)),
-    ("a name without its folder, and its path", ["only.md", "docs/deep/only.md"], True, {"docs/deep/only.md"},
-     ("docs/deep/only.md: given above",), ()),
-)
-# With the re-read's limit raised past the large file, the same request is met whole.
-MORE_RAISED = (
-    ("-gt 400000 ]", ("a 479,082-byte file, the limit raised short of it", ["a.md", "huge.py"], True,
-                      {"a.md"}, ("huge.py: 479082 bytes, left out: past the re-read limit",), ())),
-    ("-gt 600000 ]", ("a 479,082-byte file, the limit raised past it, so met whole", ["a.md", "huge.py"],
-                      True, {"a.md", "huge.py"}, (), ())),
-)
-
-
-# THE PRODUCT READER ALONE (decision 0015): a rulebook page a product's words
-# point at, absent from the product, is added from this repository's checkout and
-# labelled as the rulebook's; nothing else of the rulebook's is, and a product
-# page of the same name is the product's.
-MORE_RULEBOOK = {"library/reviewer.md": "# Reviewer\n\n## Part\n\na rulebook page\n", "check.sh": "echo rulebook\n", "a.md": "the rulebook's a\n"}
-MORE_PRODUCT_CASES = (
-    ("a rulebook page the product points at", ["library/reviewer.md"], True, {"rulebook:library/reviewer.md"},
-     ("a rulebook page",), ()),
-    ("one unit of a rulebook page the product points at", ["library/reviewer.md#Part"], True,
-     {"rulebook:library/reviewer.md#Part"}, ("a rulebook page",), ()),
-    ("a rulebook file that is not a library page", ["check.sh"], False, set(), ("check.sh: not in this change",),
-     ("echo rulebook",)),
-    # (a real page's name, so the repository's own link check holds; the made-up rulebook lacks it)
-    ("a library page neither has", ["library/deploy.md"], False, set(), ("library/deploy.md: not in this change",), ()),
-    ("a page the product has, never the rulebook's of that name", ["a.md"], True, {"a.md"}, ("page a",),
-     ("the rulebook's a",)),
-)
-
-
-def more_says(text, path, asked):
-    """Run the file's real `more()` on `asked`. (it returned yes, the prompt it wrote), or None."""
-    fn = _block(text, lambda l: l == "more() {", lambda l: l == "}")
-    if not fn:
-        return None
-    with tempfile.TemporaryDirectory() as d:
-        tree = os.path.join(d, "product")
-        os.makedirs(tree)
-        for f, body in MORE_TREE.items():
-            os.makedirs(os.path.dirname(os.path.join(tree, f)), exist_ok=True)
-            open(os.path.join(tree, f), "w").write(body)
-        rulebook = os.path.join(d, "rulebook")
-        for f, body in MORE_RULEBOOK.items():
-            os.makedirs(os.path.dirname(os.path.join(rulebook, f)), exist_ok=True)
-            open(os.path.join(rulebook, f), "w").write(body)
-        try:
-            for cmd in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"]):
-                subprocess.run(["git", "-C", tree] + cmd, check=True, capture_output=True, timeout=30)
-            sha = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"], capture_output=True, text=True,
-                                 check=True, timeout=30).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            return None
-        prompt = os.path.join(d, "prompt.txt")
-        open(prompt, "w").close()
-        # main's selector, where each reviewer finds it: review.yml's copy in
-        # RUNNER_TEMP, the product reader's in this repository's checkout.
-        shutil.copy(CONTEXT, os.path.join(d, "context.py"))
-        os.makedirs(os.path.join(rulebook, "model-registry"), exist_ok=True)
-        shutil.copy(CONTEXT, os.path.join(rulebook, CONTEXT))
-        body = "\n".join(l.replace("/tmp/", d + "/") for l in fn)
-        script = "set -euo pipefail\ncd '%s'\nt='%s'\n%s\nif more %s; then echo yes; else echo no; fi\n" % (
-            tree, d, body, " ".join("'%s'" % a for a in asked))
-        try:
-            p = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
-                               env=dict(os.environ, SHA=sha, GITHUB_WORKSPACE=rulebook, RUNNER_TEMP=d))
-            wrote = open(prompt, encoding="utf-8").read()
-        except (OSError, subprocess.SubprocessError):
-            return None
-    if p.returncode != 0 or p.stdout.strip() not in ("yes", "no"):
-        return None
-    return p.stdout.strip() == "yes", wrote
-
-
-def more_faults(text, path):
-    lost = []
-    cases = [(text, c) for c in MORE_CASES + (MORE_PRODUCT_CASES if path == PRODUCT_WORKFLOW else ())]
-    cases += [(text.replace("-gt 200000 ]", limit, 1), c) for limit, c in MORE_RAISED]
-    for run_on, (what, asked, again, added, marks, never) in cases:
-        got = more_says(run_on, path, asked)
-        if got is None:
-            lost.append("a `more()` that runs (%s)" % what)
-            continue
-        yes, wrote = got
-        given = set(re.findall(r"^===== (\S+) =====$", wrote, re.M))
-        # A product's re-read names a rulebook page as the rulebook's; this
-        # repository's own re-read never reaches past its head.
-        if (yes != again or given != added or not all(m in wrote for m in marks)
-                or any(n in wrote for n in never) or "<more>" not in wrote or "</more>" not in wrote):
-            lost.append("%s answering %s with %s added (it answered %s with %s)"
-                        % (what, "a re-read" if again else "no re-read", sorted(added),
-                           "a re-read" if yes else "no re-read", sorted(given)))
-    return lost
-
-
-MORE_LOOSENINGS = (
-    ("any path tried", lambda t: t.replace("              case \"$f\" in /*|*..*|*[!A-Za-z0-9._/-]*) unfetchable=$((unfetchable + 1)); continue ;; esac\n", "", 1)),
-    ("the re-read unbounded", lambda t: t.replace("-gt 200000 ]; then", "-gt 2000000 ]; then", 1)),
-    ("a re-read of any number of files", lambda t: t.replace('if [ "$files" -ge 3 ]; then', 'if false; then', 1)),
-    ("a re-read with nothing added", lambda t: t.replace('            [ "$any" = yes ]\n', "            true\n", 1)),
-    ("a missing file not named", lambda t: t.replace("not in this change =====\\n' \"$want\" >> ", "x =====\\n' \"\" >> ", 1)),
-    ("a file past the limit not named", lambda t: t.replace("bytes, left out: past the re-read limit", "bytes", 1)),
-    ("a fourth file not named", lambda t: t.replace("left out: past the three files a re-read holds", "left out", 1)),
-    ("a missing unit not named", lambda t: t.replace("no such unit; %s whole", "%s", 1)),
-    ("a missing unit's reason dropped", lambda t: t.replace("whole; %s =====", "whole =====", 1)),
-    ("a name without its folder taken as any file of that name", lambda t: t.replace('[ "$n" -eq 1 ] ||', '[ "$n" -ge 1 ] ||', 1)),
-    ("a name without its folder matched inside a name", lambda t: t.replace('case "$p" in *"/$f")', 'case "$p" in *"$f")', 1)),
-    ("a file given twice", lambda t: t.replace('case " $given " in *" $want "*)', 'case "" in x)', 1)),
-    ("a name a read may not fetch dropped without a word", lambda t: t.replace('[ "$unfetchable" -eq 0 ] ||', "true ||", 1)),
-)
-MORE_PRODUCT_LOOSENINGS = (
-    ("any rulebook file added", lambda t: t.replace('case "$f" in library/*.md) true ;; *) false ;; esac', 'true', 1)),
-    ("a rulebook page unlabelled", lambda t: t.replace("===== rulebook:%s =====", "===== %s =====", 1)),
-    ("the rulebook's page over the product's own", lambda t: t.replace(
-        'if git -C "$t/product" cat-file -e "$SHA:$f" 2>/dev/null; then size=$(git -C "$t/product" cat-file -s "$SHA:$f")',
-        'if [ -f "$GITHUB_WORKSPACE/$f" ]; then src=rulebook size=$(wc -c < "$GITHUB_WORKSPACE/$f")', 1)),
-    ("no rulebook page at all", lambda t: t.replace('[ -f "$GITHUB_WORKSPACE/$f" ]', 'false', 1)),
-)
-
-
 # THE RULEBOOK PAGES A PRODUCT CHANGE POINTS AT (decision 0015's repair, after
 # Adonis80/Hemz-OS#139, where two reads in a row could not see the pages the
 # change pointed at): the product reader's first read carries a library page an
@@ -4598,40 +4405,6 @@ def _check_rulebook_pages():
               % (len(RB_CASES), len(RB_LOOSENINGS)))
     return bad
 
-
-def _check_more_loosenings():
-    bad = 0
-    for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
-        try:
-            text = _read(path)
-        except OSError as e:
-            print("  wiring: %s" % e)
-            return 1
-        lost = more_faults(text, path)
-        if lost:
-            print("  wiring: %s must add only what a short read named, once; it has lost %s" % (path, "; ".join(lost)))
-            bad += 1
-            continue
-        changes = [(what, loosen(text)) for what, loosen in
-                   MORE_LOOSENINGS + (MORE_PRODUCT_LOOSENINGS if path == PRODUCT_WORKFLOW else ())]
-        said = iter(fanned([functools.partial(more_faults, c, path) for _, c in changes if c != text]))
-        for what, changed in changes:
-            if changed == text:
-                print("  wiring: the loosening '%s' no longer applies to %s — rewrite it against the file as it "
-                      "stands, or it proves nothing" % (what, path))
-                bad += 1
-            elif not next(said):
-                print("  wiring: %s with %s passes the re-read hold — the guard for it is gone" % (path, what))
-                bad += 1
-    if not bad:
-        print("ok: each reviewer's own more() adds what it can give of what a short read named, a name without "
-              "its folder as the one file of that name and a unit it cannot find as its file whole, marked with why, never tries a "
-              "path out of the repository, names what it left out and why, stops at three files and 200 KB, and asks "
-              "no re-read with nothing added, and the product's adds only a rulebook library page it lacks, "
-              "labelled as the rulebook's; run in "
-              "%d case(s) a file, and each of %d loosenings refused" % (len(MORE_CASES) + len(MORE_PRODUCT_CASES),
-                                                                      len(MORE_LOOSENINGS) + len(MORE_PRODUCT_LOOSENINGS)))
-    return bad
 
 
 # THE SELECTION, ON THE REAL TREE (decisions 0014 and 0018). The selector is run
@@ -10010,7 +9783,7 @@ SELFTEST_PARTS = (
     ("board", ("_check_board_loosenings",),
      (".github/workflows/*", "README.md", "board/build.py", "board/middleware.js")),
     ("reviewers", ("_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
-                   "_check_attempt_loosenings", "_check_more_loosenings"),
+                   "_check_attempt_loosenings"),
      (".github/workflows/review-product.yml", ".github/workflows/review.yml", "AGENTS.md", "CHARTER.md",
       "HOW-WE-BUILD.md", "README.md", "check.sh", "library/deploy.md", "library/reviewer.md",
       "library/rulebook-files.md", "model-registry/ask.py", "model-registry/context.py",

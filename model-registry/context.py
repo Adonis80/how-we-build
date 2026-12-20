@@ -18,8 +18,8 @@ passages that name one (#235, fix 3); and, on a
 `code` or `risky` read, the registry. Everything else is named with its size
 and left out, so a reader that needed it says so (`needs-context`), naming a
 file or one unit of one (`path#heading`, `path#function`, `path#step name`),
-and is read once more with what can be found of what it asked for, the rest
-marked (#187), or not at all when nothing can be; a second shortfall is signed.
+and the job records an incomplete read. The protected selection is reproduced
+offline before a corrected head receives a separately authorised review.
 
 It prints numbers alone: what it read is the change's, and this log is public.
 Standard library only.
