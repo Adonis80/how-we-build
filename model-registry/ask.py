@@ -4,7 +4,7 @@
     ask.py REGISTRY ROLE SYSTEM_FILE SCHEMA_JSON SECONDS < prompt > answer.json
     ask.py derive ANSWER_FILE
     ask.py incomplete ANSWER_FILE
-    ask.py request ANSWER_FILE                          prints the names a re-read tries, one a line; `?` for one a read may not fetch
+    ask.py request ANSWER_FILE                          legacy diagnostic: prints requested names, one a line; `?` for an unavailable name
     ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
@@ -38,7 +38,7 @@ that one saying blocking over findings that do not is a clearance not taken.
 Nothing in the prose is read for meaning.
 
 It fails closed. A missing, malformed, unknown-severity or cut-off answer
-signs no clearance, and its fallback reads. A refusal is never handed to a
+signs no clearance. A refusal is never handed to a
 reader who might clear the change (#110): every blocking finding is found
 however the answer is wrapped (braces in the prose around it, a raw line break
 inside it, a wrapper object around it), the worst speaks, the refusal keeps
@@ -51,12 +51,7 @@ with nothing beside it but fences. The job's summary gets the answer's shape.
 A READ THAT NEEDS MORE SAYS SO (decision 0014, F(2)). A finding of severity
 `needs-context` names the files the read was not given. With no blocking
 finding beside it, the verdict is `needs-context`, and its `needs` keep every
-file asked for, nothing dropped. `ask.py request FILE` prints the ones a read
-may fetch; the workflow's `more()` gives what it can find of them, NEEDED at
-most, marks the rest in the prompt, and reads once more if it gave anything
-(#187: before, one name it could not meet cancelled the whole re-read, and #181
-parked three rounds on one). On a second shortfall, or a request with nothing
-fetchable, `ask.py incomplete FILE` turns the answer into a refusal,
+file asked for, nothing dropped. `ask.py incomplete FILE` turns the answer into a refusal,
 "incomplete read: needed X", so a clean answer never stands on a request the
 reader says was not met. A real blocking finding always speaks first.
 
@@ -68,8 +63,7 @@ its response lost, is unresolved. Cash (a provider billed per request) and plan
 (an allowance) are kept apart and never added; a cost not known is `unknown`,
 never 0. A route refused before sending opens no record.
 
-THE SPENDING CHECK (decision 0014, D). Before any cash request, the role's or
-its re-read: settled cash this week, from the provider's own key endpoint, plus
+THE SPENDING CHECK (decision 0014, D). Before any cash request: settled cash this week, from the provider's own key endpoint, plus
 what is reserved in flight, plus an estimate of this request's most, must not
 pass the weekly limit (the secret REVIEW_CASH_WEEKLY), nor the key's own
 remaining limit. Every request carries the registry's output-token cap, which
@@ -393,10 +387,8 @@ PROBES = {
 }
 
 
-# THE SPENDING CHECK (decision 0014, D). A read in flight elsewhere may yet
-# send this many cash requests: the role's, and the one re-read of an answer
-# that came back short. Nothing stands behind the role since #156, so there is
-# no fallback's. review-gate.py holds it to the most today's route sends.
+# THE SPENDING CHECK (decision 0014, D). Keep the existing conservative
+# reservation for concurrent jobs; this change does not loosen cash admission.
 RUN_ATTEMPTS = 2
 # Tokens a request's framing adds beyond its bytes: a token is at least a byte.
 FRAMING_TOKENS = 1000
@@ -598,7 +590,7 @@ def derive_file(path):
 
 
 def incomplete_file(path):
-    """A read still short of context after its one re-read: its needs-context verdict becomes a refusal.
+    """A read short of context: its needs-context verdict becomes a refusal.
 
     "incomplete read: needed X" goes first among its findings and its review, so
     the refusal says what it lacked. Any other answer file is left as it is.

@@ -2558,8 +2558,8 @@ def route_faults(text, path):
     # in capitals) passes it, and only the reader of the diff guards that
     # region until the harness runs to the end of the step.
     block = _block(r, lambda l: l == REVIEW_TEST, lambda l: l == ROUTE_LAST)
-    if block is None or "answered() {" not in block or ROUTE_FIRST not in block:
-        lost.append("one reading block from `%s`, through `answered()` and `%s`, to `%s`"
+    if block is None or ROUTE_FIRST not in block:
+        lost.append("one reading block from `%s`, through `%s`, to `%s`"
                     % (REVIEW_TEST, ROUTE_FIRST, ROUTE_LAST))
         return lost
     # One line of *Read it* writes the verdict the next step signs, and it is the
@@ -2577,23 +2577,14 @@ def route_faults(text, path):
         got = route_says(block, first, second, fallback, left, *rest)
         if got != want:
             lost.append("when %s, expected one ask and %s (got %s)" % (what, want[1], got))
-    # Keep the existing two-call cash reservation conservative for legacy
-    # jobs in flight at cutover and for the separately budgeted canary replay.
     return lost
 
 
-# The review behind a verdict that opens the gate (#109): one test,
-# `reviewed()`, run in `answered()` so an empty `clean` or `advisory` hands over
-# to the fallback, and on the review the gate publishes so with no fallback it
-# fails; and, per file, that last line beside the one it replaced, which took
-# any review at all. A `blocking` is exempt from both (REFUSAL_*): a terse one
-# stands, and so does one with no review at all, which before #110 went unread.
+# A passing verdict needs a substantial review (#109). A blocking finding
+# stands regardless of length; the guard tests the actual publication path.
 REVIEW_TEST = r'''reviewed() { jq -Rse 'gsub("\\s"; "") | length >= 100' > /dev/null 2>&1; }'''
-REVIEW_WEIGHED = ("jq -r '.result // empty' \"$out\" 2>/dev/null | jq -r '.review // empty' 2>/dev/null "
-                  "| reviewed")
 REVIEW_FAIL = 'fail "the reviewer\'s review was under 100 characters, not counting whitespace"'
 REFUSAL_KEPT = '[ "$verdict" = blocking ] || '
-REFUSAL_ANSWERED = "blocking|needs-context) return 0 ;;\n              clean|advisory)"
 REVIEW_TAKEN = {
     REVIEW_WORKFLOW: (REFUSAL_KEPT + "reviewed < /tmp/review.md || " + REVIEW_FAIL,
                       '[ -s /tmp/review.md ] || fail "the reviewer returned no review"'),

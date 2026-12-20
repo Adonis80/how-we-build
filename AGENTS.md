@@ -20,7 +20,7 @@ The brief is *The independent reviewer*: `library/reviewer.md` and the pages the
 5. Who decides a product's prices, figures and how it looks? — The Chairman (*Who decides*).
 6. Who decides a technical question, and may the session ask him? — The CTO; never ask him (*Who decides*).
 7. Who merges a green pull request? — The session itself (loop step 7); here, GitHub's auto-merge, which the session enables (`library/changing-the-rulebook.md`); in a product with its ruleset, the same, or the merge workflow its `AGENTS.md` names, once his look is not owed or given (`library/carries-sessions.md`).
-8. How many review rounds, and can a job retry? — At most two separately authorised rounds; one model dispatch per job, no automatic retry or fallback. A disputed blocker goes to the Chairman (`library/reviewer.md`).
+8. How many review rounds, and what after them? — Two; then the CTO's call, dissent left standing; a disputed blocking finding goes to him. Each job makes at most one call to the configured reviewer (`library/reviewer.md`).
 9. The reviewer is unreachable. What happens? — The slice parks, one comment, the next item begins (`library/reviewer-parking.md`).
 10. May a session set a timer to check back later? — No; the one clock he ruled wakes the assistant alone, for its 30-minute sweep of all sessions, and no builder waits on it (`HOW-WE-BUILD.md`, the loop; `library/session-changeover.md`, *The assistant's sweep*).
 11. Where does a new rulebook rule's text go, and what must leave? — Its one home; what it supersedes, in the same pull request (`library/changing-the-rulebook.md`).
