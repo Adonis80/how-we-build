@@ -12,7 +12,7 @@ Scope: every repository under this rulebook, in either stack. Open when: asking 
 
 **Seeing what a read resolved to.** The spend line every verdict ends with (`library/reviewer.md`), with bytes in and out and the attempted route, on the check run, the comment and the job's summary.
 
-**Switching.** Change the role's `model` or `effort` in `registry.json`, with the new model's entry, its `checked` date and its `source`. `resolve.py --check` and `check.sh` must pass. It is a risky change, read by `reviewer-risky`. If the pinned Claude Code does not know the model, the pin moves in both reviewers and `review-gate.py`, proved first on a full-size read (#130). Rolling back is reverting it, while the role that reads the revert still answers.
+**Switching.** Change the role's `model`, `effort` or, for roles that allow one, `fallback` in `registry.json`, with the new model's entry, its `checked` date and its `source`. `resolve.py --check` and `check.sh` must pass. It is a risky change, read by `reviewer-risky`. If the pinned Claude Code does not know the model, the pin moves in both reviewers and `review-gate.py`, proved first on a full-size read (#130). Rolling back is reverting it, while the role that reads the revert still answers.
 
 **A product's code goes to the registry's provider** (his ruling, 6 October 2026: *"remove this rule where Anthropic is the only provider that is allowed the products private code"*). `review-product.yml` reads through the same roles and caller as this repository, and `ask.py` sends nothing that does not ask providers to promise not to store or train on it: a promise, not proof.
 

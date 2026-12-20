@@ -18,7 +18,7 @@ passages that name one (#235, fix 3); and, on a
 `code` or `risky` read, the registry. Everything else is named with its size
 and left out, so a reader that needed it says so (`needs-context`), naming a
 file or one unit of one (`path#heading`, `path#function`, `path#step name`),
-and the job records an incomplete read. There is no automatic second read.
+and may continue once with every named unit whole. A shortfall stays incomplete.
 
 It prints numbers alone: what it read is the change's, and this log is public.
 Standard library only.

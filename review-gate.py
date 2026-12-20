@@ -1823,7 +1823,7 @@ SIGN_FIRST = 'if [ "$TOO_BIG" = "yes" ]; then'
 # as the block itself and against the schema's own list (#80's second read): a
 # file that lagged would sign a real answer "no verdict".
 VERDICT_CASE = ('case "$verdict" in', "clean|advisory|blocking) ;;",
-                '*) fail "the reviewer returned no verdict: $(why); no retry was sent" ;;', "esac")
+                '*) fail "the reviewer returned no verdict: $(why)" ;;', "esac")
 SIGN_CASES = (("clean", "success"), ("advisory", "success"), ("blocking", "failure"),
               ("findings", "failure"), ("", "failure"), ("Advisory", "failure"))
 SIGN_SPENT = "84213 bytes, 3 min 12 s"
@@ -1896,7 +1896,7 @@ REVIEW_LEFT_OUT = "bytes, left out: not selected for this read ====="
 REVIEW_COUNT = ('echo "left_out=$(grep -cE \'^===== .+: [0-9]+ bytes, left out: not selected for this read =====$\' /tmp/pages.txt || true)" >> "$GITHUB_OUTPUT"')
 REVIEW_COUNT_IN = "LEFT_OUT: ${{ steps.gather.outputs.left_out }}"
 REVIEW_TOLD = ('echo "This change is read as $CLASS at effort $EFFORT with a selection of the repository:"',
-               'echo "severity needs-context naming it so the lead can fix the packet; this job will not retry."',
+               'echo "severity needs-context naming the missing evidence; only a complete request can continue once."',
                "CLASS: ${{ steps.gather.outputs.class }}")
 # (the files a change touches, the class it must be read as). None is a list
 # git could not make, which must stop the block rather than read as anything.
@@ -2297,7 +2297,7 @@ CLASS_LOOSENINGS = (
     ("every change read as words", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1].replace('"$class"', "words"), 1)),
     ("a file left out unnamed", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1] + "\n          sed -i '/left out/d' /tmp/pages.txt", 1)),
     ("the reviewer not told", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "."', 1)),
-    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("this job will not retry.", "say so.", 1)),
+    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("only a complete request can continue once.", "say so.", 1)),
     ("the class kept from the read", REVIEW_WORKFLOW, lambda t: t.replace("          " + REVIEW_TOLD[2] + "\n", "", 1)),
     # The six classes (#86): each arm taken out, reordered, or blinded to case.
     ("the gate read as ordinary", None, _without_arm(RISK_GATE)),
@@ -2413,7 +2413,9 @@ ROUTE_CASES = tuple(
         ("blocking", (0, "blocking"), "blocking"),
         ("an empty or terse blocking answer", (0, "blocking", ""), "blocking"),
         ("blocking dominates a missing-context request", (0, "shortmix"), "blocking"),
-        ("missing context", (0, "short"), "blocking"),
+        ("context with advisory", (0, "shortadvice"), "blocking"),
+        ("partial request", (0, "shortpartial"), "blocking"),
+        ("empty review seeking context", (0, "short", ""), "blocking"),
         ("missing context outside the packet", (0, "shortbadpath"), "blocking"),
         ("empty answer", (1, "empty"), None),
         ("no verdict despite a successful exit", (0, ""), None),
@@ -2429,13 +2431,22 @@ ROUTE_CASES = tuple(
         ("spending refused", (1, "budget"), None),
         ("provider limit", (1, "limit"), None),
     )
-)
+) + tuple(
+    ("a pure request then " + what, (0, "short"), reply, fallback, 600, ([ORDINARY_ROLE]*2, verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for what, reply, verdict in (
+        ("clean", (0, "clean"), "clean"), ("advisory", (0, "advisory"), "advisory"),
+        ("blocking", (0, "blocking"), "blocking"), ("mixed", (0, "shortmix"), "blocking"),
+        ("still incomplete", (0, "short"), "blocking"), ("timeout", (124, ""), "blocking"),
+        ("blank", (0, ""), "blocking"), ("too brief", (0, "clean", "tiny"), "blocking"),
+        ("budget refused", (1, "budget"), "blocking"))
+) + (("too late to continue", (0, "short"), (0, "clean"), "", 10, ([ORDINARY_ROLE], "blocking")),)
 REVIEW_READ = ("Addressed to the CTO. I read the diff against main's tip and the pages it touches, "
                "and checked each changed line against the brief and the pages beside it. Nothing "
                "blocking. I did not run check.sh, so the caps rest on CI. Fairly sure.")
 
 
-def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok=True):
+def route_says(block, first, second, fallback, left):
     """Run the reading block with a stub `ask()`. (roles asked, verdict read or None), a
     `written […]` string when the output file's verdict lines disagree with it, or None."""
     with tempfile.TemporaryDirectory() as d:
@@ -2454,7 +2465,8 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
             ask() {{
               role=$1 model="model-of-$1" effort=high
               echo "$1" >> '{d}/asked'
-              if [ "$(grep -cx -- "$1" '{d}/asked')" -gt 1 ]; then r=$R_RC; v=$R_V; w=$REVIEW_READ_W; n=""
+              if [ "$(wc -l < '{d}/asked')" -gt 2 ]; then exit 7
+              elif [ "$(wc -l < '{d}/asked')" -eq 2 ]; then r=$F_RC; v=$F_V; w=$F_W; n=$F_NONE
               elif [ "$1" = "$ROLE" ]; then r=$P_RC; v=$P_V; w=$P_W; n=$P_NONE; else r=$F_RC; v=$F_V; w=$F_W; n=$F_NONE; fi
               if [ "$v" = budget ] || [ "$v" = limit ]; then
                 jq -cn --arg s "$v" '{{is_error: true, subtype: (if $s == "budget" then "budget_refused" else "provider_limit" end)}}' > "$out"
@@ -2471,9 +2483,10 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
                     mixed: [{{severity: "advisory", text: "a finding"}}, {{severity: "blocking", text: "another"}}],
                     stray: [{{severity: "blocking", text: "a finding"}}],
                     short: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}],
+                    shortadvice: [{{severity: "needs-context", text: "missing", files: ["check.sh"]}}, {{severity: "advisory", text: "also"}}],
+                    shortpartial: [{{severity: "needs-context", text: "missing", files: ["check.sh","missing.md"]}}],
                     shortmix: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}, {{severity: "blocking", text: "another", files: []}}],
                     shortbadpath: [{{severity: "needs-context", text: "a finding", files: ["../outside"]}}],
-                    shortfour: [{{severity: "needs-context", text: "a finding", files: ["a.md", "b.md", "c.md", "d.md"]}}],
                     clean: []}}[$v] // [{{severity: "critical", text: "a finding"}}]) as $f
                   | {{result: ((if $n == "1" then {{findings: $f}} else {{findings: $f, review: $w}} end
                                | if $v == "stray" then . + {{verdict: "clean"}} else . end
@@ -2493,13 +2506,14 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
         script = stub + body + '\necho "done: $verdict"\n'
         with open(os.path.join(d, "route.sh"), "w", encoding="utf-8") as f:
             f.write(script)
-        env = dict(os.environ, ROLE=ORDINARY_ROLE, FALLBACK=fallback, CLASS="code",
+        os.symlink(os.getcwd(), os.path.join(d, "product"))
+        env = dict(os.environ, ROLE=ORDINARY_ROLE, FALLBACK=fallback, CLASS="code", GITHUB_WORKSPACE=os.getcwd(),
+                   SHA=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                    P_RC=str(first[0]), P_V=first[1], F_RC=str(second[0]), F_V=second[1],
                    P_W=first[2] if len(first) > 2 and first[2] is not None else REVIEW_READ,
                    F_W=second[2] if len(second) > 2 and second[2] is not None else REVIEW_READ,
                    P_NONE="1" if len(first) > 2 and first[2] is None else "",
                    F_NONE="1" if len(second) > 2 and second[2] is None else "",
-                   R_RC=str(again[0]), R_V=again[1], REVIEW_READ_W=REVIEW_READ, MORE_FAILS="" if more_ok else "1",
                    GITHUB_OUTPUT=os.path.join(d, "out"), GITHUB_STEP_SUMMARY=os.path.join(d, "summary"))
         try:
             p = subprocess.run(["bash", os.path.join(d, "route.sh")], env=env, capture_output=True,
@@ -2518,7 +2532,7 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
     # verdict* reads the `verdict=` line in $GITHUB_OUTPUT, not the shell's
     # variable, so a case holds the file: one line, saying what the read said,
     # and none at all from a read that failed.
-    if spent and spent != [str(sent)]:
+    if spent and spent != [str(sent if len(asked) > 1 else 100)]:
         return asked, "spent %s bytes, not the %d the last request was sent" % (spent, sent)
     done = re.search(r"^done: (\w+)$", p.stdout, re.M)
     if p.returncode == 0 and done:
@@ -2529,7 +2543,7 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
 
 
 def route_faults(text, path):
-    """What a reviewer has lost of one protected, fail-closed attempt."""
+    """What a reviewer has lost of one bounded, fail-closed review."""
     lost = []
     span = _step_span(text, "Read it")
     r = text[span[0]:span[1]] if span else ""
@@ -2571,12 +2585,17 @@ def route_faults(text, path):
     if writes != [ROUTE_LAST]:
         lost.append("one line writing the verdict, `%s`, and no other (it has %s)" % (ROUTE_LAST, writes))
     calls = re.findall(r'^\s*ask "\$[A-Za-z_]+"', r, re.M)
-    if len(calls) != 1:
-        lost.append("one call to a reviewer role in the complete read step, not %d" % len(calls))
+    import runpy
+    reserved = runpy.run_path(CALLER)["RUN_ATTEMPTS"]
+    if (type(reserved) is not int or reserved != 2 or [c.strip() for c in calls] != ['ask "$ROLE"'] * reserved
+            or r.count(READ_ASK) != reserved or r.count('python3 -IB "$reg/ask.py" supplement') != 1):
+        lost.append("one primary and at most one evidence continuation, both reserved and on the same role")
+    if lost:
+        return lost
     for what, first, second, fallback, left, want, *rest in ROUTE_CASES:
         got = route_says(block, first, second, fallback, left, *rest)
         if got != want:
-            lost.append("when %s, expected one ask and %s (got %s)" % (what, want[1], got))
+            lost.append("when %s, expected %s (got %s)" % (what, want, got))
     return lost
 
 
@@ -2619,13 +2638,58 @@ ROUTE_LOOSENINGS = (
     ("a second request after an empty result", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$ROLE" "$left"', 1)),
     ("a fallback behind the primary", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$FALLBACK" "$left"', 1)),
     ("the first read's verdict left to the model", None, lambda t: t.replace("          [ \"$rc\" -ne 0 ] || derive\n", "", 1)),
+    ("the continuation left to the model", None, lambda t: t.replace('                [ "$rc" -ne 0 ] || derive', '                :', 1)),
+    ("missing evidence treated as available", None, lambda t: t.replace('if python3 -IB "$reg/ask.py" supplement', 'if true || python3 -IB "$reg/ask.py" supplement', 1)),
     ("a shortfall left unsigned", None, lambda t: t.replace('python3 "$reg/ask.py" incomplete "$out"', "true", 1)),
 
 )
 
 
+def _check_evidence():
+    """A whole request or no change at all. No checkout code runs as evidence."""
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        def git(*args):
+            return subprocess.check_output(["git", "-C", directory, *args], text=True).strip()
+        git("init", "-q")
+        (root / "policy.md").write_text("# Scope\n\nEvidence here.\n\n# Private\n\nExcluded.\n")
+        (root / "link.md").symlink_to("policy.md")
+        (root / "secrets.md").write_text("out of scope")
+        (root / "large.md").write_text("z"*200001)
+        git("add", "policy.md", "link.md", "secrets.md", "large.md")
+        git("-c", "user.email=test@example.invalid", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
+            "commit", "-qm", "fixture")
+        head = git("rev-parse", "HEAD")
+        pinned = (root / "policy.md").read_text()
+        (root / "policy.md").write_text("changed after commit")
+        prompt = root / "prompt"
+        system = root / "system"
+        answer = root / "answer"
+        for names, sha, ok in ((["policy.md#Scope"], head, True), (["policy.md"], head, True),
+                               (["policy.md"], "0"*40, False), (["policy.md#Absent"], head, False),
+                               (["policy.md", "link.md"], head, False), (["secrets.md"], head, False),
+                               (["../key"], head, False), (["large.md"], head, False),
+                               (["policy.md"]*4, head, False), (["policy.md"], head, False)):
+            result = dict(verdict="needs-context", findings=[dict(severity="needs-context")],
+                          needs=names, review="context required")
+            answer.write_text(json.dumps(dict(result=json.dumps(result))))
+            prompt.write_text("original")
+            system.write_text(pinned if names == ["policy.md"] and sha == head and not ok else "brief")
+            rc = subprocess.run([sys.executable, "-IB", CALLER, "supplement", str(answer), directory,
+                                 sha, str(prompt), str(system)], timeout=15).returncode
+            actual = prompt.read_text()
+            if (rc == 0) != ok or (not ok and actual != "original") or (ok and
+                    (not actual.startswith("original") or "Evidence here." not in actual or
+                     ("Excluded." in actual) != (names == ["policy.md"]))):
+                print("  wiring: evidence mismatch for", names)
+                return 1
+        print("ok: one complete supplement from pinned blobs or no addition")
+        return 0
+
+
 def _check_route_loosenings():
-    """Both reviewers read by role once and never fail open; each loosening refused."""
+    """Both reviewers read by role with bounded evidence and never fail open; each loosening refused."""
     bad = 0
     for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
         try:
@@ -2635,7 +2699,7 @@ def _check_route_loosenings():
             return 1
         lost = route_faults(text, path)
         if lost:
-            print("  wiring: %s must read by the registry's role once, and never fail open; "
+            print("  wiring: %s must read by the registry's role, and never fail open; "
                   "it has lost %s" % (path, "; ".join(lost)))
             bad += 1
             continue
@@ -2652,7 +2716,7 @@ def _check_route_loosenings():
                 bad += 1
     if not bad:
         print("ok: each reviewer resolves its role from the registry — review.yml from the "
-              "protected branch — makes one attempt without fallback or retry, "
+              "protected branch — can continue only once with requested evidence, "
               "and fails closed when none answers; the reading block was run in %d case(s), and "
               "each of %d loosenings was refused" % (len(ROUTE_CASES), len(ROUTE_LOOSENINGS)))
     return bad
@@ -3819,9 +3883,7 @@ def _check_caller(path=None, quiet=False):
         fault("the findings were not carried on as typed, or the model's own verdict not named as ignored (%s)" % obj)
     # Every file a shortfall asks for is kept, each once: none trimmed, none
     # filtered, so a refusal names the whole request; what a re-read tries to
-    # add is every name a read may fetch, and `more()` gives what it can of
-    # them and marks the rest (#187; before, one name a read may not fetch
-    # refused the whole request, and #181 parked three rounds on one).
+    # add is every name a read may fetch. Admission requires all to fit.
     obj, _ = ask.derive(answer([finding("needs-context", "n", ["a.md", "../up", "/etc/x", "b c", "a.md", "x/y.py",
                                                                  "z.sh", "four.md"])]))
     if obj is None or obj.get("needs") != ["a.md", "../up", "/etc/x", "b c", "x/y.py", "z.sh", "four.md"]:
@@ -3829,7 +3891,7 @@ def _check_caller(path=None, quiet=False):
     request = getattr(ask, "request", None)
     for what, needs, want in (
             ("three paths a read may fetch", ["a.md", "x/y.py", "z.sh"], ["a.md", "x/y.py", "z.sh"]),
-            ("four paths a read may fetch, every one handed on for more() to hold to three",
+            ("four paths a read may fetch, every one handed on for the loader to check",
              ["a.md", "b.md", "c.md", "d.md"], ["a.md", "b.md", "c.md", "d.md"]),
             ("a fetchable path beside one out of the repository, handed on as the stand-in", ["a.md", "../up"],
              ["a.md", "?"]),
@@ -4235,13 +4297,16 @@ def attempts_faults(text, path):
                         % (what, records, unresolved, got))
     span = _step_span(text, "Read it")
     r = text[span[0]:span[1]] if span else ""
+    if r.count('record open "$ledger" "$role" "$model" "$interface") || return 2') != 2:
+        lost.append("a failed attempt log must stop both routes before dispatch")
     if ATTEMPT_SPEND not in r or not re.search(r'^\s*spend="\$spend; pages .*' + re.escape(ATTEMPT_SPEND), r, re.M):
         lost.append("every attempt carried to the spend line (`%s`)" % ATTEMPT_SPEND)
     return lost
 
 
 ATTEMPT_LOOSENINGS = (
-    ("no record opened", lambda t: t.replace('                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || n=""\n                timeout', "                timeout", 1)),
+    ("call after failed attempt log", lambda t: t.replace('record open "$ledger" "$role" "$model" "$interface") || return 2', 'record open "$ledger" "$role" "$model" "$interface") || true', 1)),
+    ("no record opened", lambda t: t.replace('                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || return 2\n                timeout', "                timeout", 1)),
     ("a record never closed", lambda t: t.replace('[ -z "$n" ] || python3 "$reg/ask.py" record close', '[ -n "$n" ] || python3 "$reg/ask.py" record close', 1)),
     ("a failed call recorded as answered", lambda t: t.replace('< "$t/prompt.txt" > "$out" 2> "$err" || r=$? ;;', '< "$t/prompt.txt" > "$out" 2> "$err" ;;', 1).replace('< /tmp/prompt.txt > "$out" 2> "$err" || r=$? ;;\n              openai', '< /tmp/prompt.txt > "$out" 2> "$err" ;;\n              openai', 1)),
     ("the attempts kept from the spend line", lambda t: t.replace(ATTEMPT_SPEND, "attempts: none", 1)),
@@ -9773,7 +9838,7 @@ SELFTEST_PARTS = (
       "product-reads/reads.py")),
     ("board", ("_check_board_loosenings",),
      (".github/workflows/*", "README.md", "board/build.py", "board/middleware.js")),
-    ("reviewers", ("_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
+    ("reviewers", ("_check_evidence", "_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
                    "_check_attempt_loosenings"),
      (".github/workflows/review-product.yml", ".github/workflows/review.yml", "AGENTS.md", "CHARTER.md",
       "HOW-WE-BUILD.md", "README.md", "check.sh", "library/deploy.md", "library/reviewer.md",

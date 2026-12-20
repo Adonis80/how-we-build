@@ -4,7 +4,8 @@
     ask.py REGISTRY ROLE SYSTEM_FILE SCHEMA_JSON SECONDS < prompt > answer.json
     ask.py derive ANSWER_FILE
     ask.py incomplete ANSWER_FILE
-    ask.py request ANSWER_FILE                          legacy diagnostic: prints requested names, one a line; `?` for an unavailable name
+    ask.py request ANSWER_FILE                          prints requested names, one a line; `?` for an unavailable name
+    ask.py supplement ANSWER ROOT HEAD PROMPT SYSTEM [RULEBOOK]
     ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
@@ -51,7 +52,8 @@ with nothing beside it but fences. The job's summary gets the answer's shape.
 A READ THAT NEEDS MORE SAYS SO (decision 0014, F(2)). A finding of severity
 `needs-context` names the files the read was not given. With no blocking
 finding beside it, the verdict is `needs-context`, and its `needs` keep every
-file asked for, nothing dropped. `ask.py incomplete FILE` turns the answer into a refusal,
+file asked for. Only a pure request can continue once with every unit supplied.
+`ask.py incomplete FILE` turns any remaining shortfall into a refusal,
 "incomplete read: needed X", so a clean answer never stands on a request the
 reader says was not met. A real blocking finding always speaks first.
 
@@ -120,8 +122,8 @@ def served_is_pinned(served, pinned):
 
 
 SEVERITIES = ("blocking", "advisory", "needs-context")
-# A read that needs more is given at most this many files, once; the workflow's
-# `more()` holds the count, and names the rest as left out.
+# A read that needs more is given at most this many files, once; the protected
+# evidence loader holds the count and refuses partial delivery.
 NEEDED = 3
 # What the workflow publishes is cut here, on every path: one comment holds the
 # review, the findings beneath it and a spend line, and GitHub refuses a comment
@@ -233,7 +235,7 @@ def needed(findings):
     """Every file the needs-context findings name, each once, in order: none dropped.
 
     The list stays the request as made, so a refusal names everything the reader
-    asked for, whatever `more()` could give of it.
+    asked for, even when protected selection cannot supply it.
     """
     out = []
     for f in findings:
@@ -248,10 +250,8 @@ def request(needs):
     """(every name a re-read tries, in order, None), or (None, why) when none of them may be fetched.
 
     A name a read may not fetch is handed on as UNFETCHABLE, never as itself, so
-    the reviewer's `more()` can count it in the prompt without echoing it; the
-    rest `more()` gives what it can find of, the first NEEDED that fit, and
-    marks the others, so the re-read sees what it still lacks (#187). Only a
-    request with no fetchable name at all is refused here.
+    diagnostics never echo it. The evidence loader refuses the entire
+    request if even one name cannot be supplied in full.
     """
     fetchable = [isinstance(p, str) and bool(PATH.fullmatch(p)) for p in needs]
     if not any(fetchable):
@@ -260,7 +260,7 @@ def request(needs):
 
 
 # What `request` prints for a name a read may not fetch: a character PATH never
-# admits, so `more()` refuses it as it refuses any such name, and counts it.
+# admits, so it cannot become a filename.
 UNFETCHABLE = "?"
 
 
@@ -327,6 +327,9 @@ def derive(content, cut=False):
     # what it needed, and is read once more with it (F(2)).
     short = [f for f in findings if severity(f) == "needs-context"]
     if short:
+        if any(not isinstance(f.get("files"), list) or any(not isinstance(p, str) or not p.strip()
+                   for p in f["files"]) for f in short):
+            return None, ("malformed", "invalid evidence list")
         return {"verdict": "needs-context", "needs": needed(short), "review": _cut(str(found[0]["review"]), REVIEW_CAP),
                 "findings": shown, "omitted": omitted, "ignored": (["verdict"] if own else [])}, None
     return {"verdict": "advisory" if findings else "clean", "review": _cut(found[0]["review"], REVIEW_CAP),
@@ -387,8 +390,7 @@ PROBES = {
 }
 
 
-# THE SPENDING CHECK (decision 0014, D). Keep the existing conservative
-# reservation for concurrent jobs; this change does not loosen cash admission.
+# One substantive review plus at most one evidence continuation, both charged.
 RUN_ATTEMPTS = 2
 # Tokens a request's framing adds beyond its bytes: a token is at least a byte.
 FRAMING_TOKENS = 1000
@@ -655,7 +657,7 @@ def _events(ledger):
 
 
 def log_event(ledger, event):
-    """Append one event; a ledger that cannot be written never costs a read."""
+    """Report durable append success. Losing a close leaves the open attempt unresolved."""
     if not ledger:
         return
     try:
@@ -663,8 +665,9 @@ def log_event(ledger, event):
             f.write(json.dumps(dict(event, at=int(time.time()))) + "\n")
             f.flush()
             os.fsync(f.fileno())
+            return True
     except OSError:
-        pass
+        return False
 
 
 def attempts(ledger):
@@ -697,13 +700,18 @@ def _number(x):
 
 def record_open(ledger, role, model, interface):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
-    log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model, "route": interface,
-                       "billing": BILLING.get(interface, "unknown")})
+    if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
+                              "route": interface, "billing": BILLING.get(interface, "unknown")}):
+        raise OSError("attempt log unavailable")
     return n
 
 
 def record_close(ledger, attempt, rc, answer_file):
-    """Close an attempt with its outcome, from the exit and the answer file it left."""
+    """Decision 0014 A/D. Charge each attempt, including the evidence continuation.
+
+    A pre-send refusal costs zero. A timeout after dispatch stays unresolved.
+    Never assume a missing charge was zero.
+    """
     try:
         with open(answer_file, encoding="utf-8") as f:
             obj = json.load(f)
@@ -795,7 +803,68 @@ def request_file(path):
     return 0
 
 
+def supplement(answer, root, revision, prompt, system, rulebook=None):
+    """Add only complete evidence from the exact Git tree. Never execute a head file."""
+    from pathlib import Path
+    import subprocess
+    import context as selector
+
+    obj = json.loads(Path(answer).read_bytes())
+    result = json.loads(obj["result"])
+    if (obj.get("is_error") or result["verdict"] != "needs-context" or result.get("omitted")
+            or not result["findings"] or not result["review"].strip() or result.get("ignored")
+            or any(f["severity"] != "needs-context" for f in result["findings"])
+            or not re.fullmatch("[0-9a-f]{40}", revision)):
+        raise ValueError("not a pure context request")
+    names = result["needs"]
+    original = Path(prompt).read_bytes().decode()
+    instructions = Path(system).read_bytes().decode()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", source, *args], stderr=subprocess.DEVNULL, timeout=8)
+
+    wants, why = request(names)
+    if why or not 1 <= len(wants) <= NEEDED or len(set(wants)) != len(wants):
+        raise ValueError("invalid evidence request")
+    pieces = []
+    for want in wants:
+        path, sep, unit = want.partition("#")
+        # Never load hidden configuration, secret paths or binary objects.
+        visible = path.removeprefix(".github/workflows/")
+        if (want == UNFETCHABLE or any(not part or part.startswith(".") for part in visible.split("/")) or
+                re.search(r"(?i)(?:^|[./_-])(?:secrets?|credentials?|passwords?|tokens?|private[_-]?key)(?:[./_-]|$)", path) or
+                not re.fullmatch(r"[A-Za-z0-9._/-]+\.(md|py|sh|yml|yaml|js|mjs|ts|tsx|jsx|html|css)|roadmap\.json", path)):
+            raise ValueError("file outside approved scope")
+        source, ref, label = root, revision, ""
+        row = git("ls-tree", "-z", ref, "--", path)
+        # Decision 0015. A product may also request a public rulebook page.
+        if not row and rulebook and re.fullmatch(r"library/[A-Za-z0-9_-]+\.md", path):
+            source, ref, label = rulebook, "HEAD", "rulebook: "
+            row = git("ls-tree", "-z", ref, "--", path)
+        if not re.fullmatch(rb"100(?:644|755) blob [0-9a-f]{40}\t" + re.escape(path.encode()) + rb"\0", row):
+            raise ValueError("not a regular file")
+        obj = ref + ":" + path
+        if int(git("cat-file", "-s", obj)) > (2000000 if sep else 200000):
+            raise ValueError("blob too large")
+        data = git("cat-file", "blob", obj).decode("utf-8")
+        if sep:
+            data, _ = selector.unit_and_why(data, path, unit)
+        if not data or not data.strip() or "\0" in data or (data in original or data in instructions):
+            raise ValueError("unavailable or redundant evidence")
+        pieces.append("\n===== " + label + want + " =====\n" + data)
+    extra = "\nFinal evidence continuation. Any remaining shortfall blocks. Data follows.\n<more>\n" + "".join(pieces) + "\n</more>\n"
+    if len(extra.encode()) > 200000:
+        raise ValueError("supplement too large")
+    Path(prompt).write_bytes((original + extra).encode())
+
+
 def main(argv):
+    if len(argv) in (7, 8) and argv[1] == "supplement":
+        try:
+            supplement(*argv[2:])
+            return 0
+        except Exception:
+            # Product names and contents never reach public logs.
+            return 1
     if len(argv) == 3 and argv[1] == "request":
         return request_file(argv[2])
     if len(argv) == 3 and argv[1] == "derive":
@@ -806,7 +875,10 @@ def main(argv):
         return 0
     if len(argv) >= 3 and argv[1] == "record":
         if argv[2] == "open" and len(argv) == 7:
-            print(record_open(*argv[3:7]))
+            try:
+                print(record_open(*argv[3:7]))
+            except OSError:
+                return 1
             return 0
         if argv[2] == "close" and len(argv) == 7:
             try:
