@@ -743,16 +743,20 @@ def unsent(ledger):
     return bool(got) and all(a.get("closed") and not a.get("sent", True) for a in got)
 
 
-def continuation_budget_refused(ledger):
-    """Only a completed local pre-send refusal after one answered read."""
+def continuation_budget_refused(ledger, subtype):
+    """Recognise the exact recorded refusal after one answered read."""
     got = attempts(ledger)
     if len(got) != 2:
         return False
     first, last = got
-    return (first.get("closed") and first.get("settled") and first.get("sent")
-            and first.get("outcome") == "answered" and last.get("closed") and last.get("settled")
-            and last.get("sent") is False and last.get("cost") == 0
-            and last.get("outcome") == "budget refused")
+    if not (first.get("closed") and first.get("settled") and first.get("sent")
+            and first.get("outcome") == "answered" and last.get("closed") and last.get("settled")):
+        return False
+    if subtype == "budget_refused":
+        return (last.get("sent") is False and last.get("cost") == 0
+                and last.get("outcome") == OUTCOMES[subtype][0])
+    return (subtype == "provider_limit" and last.get("sent") is True
+            and last.get("outcome") == OUTCOMES[subtype][0])
 
 
 def _usd(x):
@@ -917,8 +921,8 @@ def main(argv):
         if argv[2] == "summary" and len(argv) == 4:
             print(summary(argv[3]))
             return 0
-        if argv[2] == "continuation-budget-refused" and len(argv) == 4:
-            return 0 if continuation_budget_refused(argv[3]) else 1
+        if argv[2] == "continuation-budget-refused" and len(argv) == 5:
+            return 0 if continuation_budget_refused(argv[3], argv[4]) else 1
         if argv[2] == "unsent" and len(argv) == 4:
             return 0 if unsent(argv[3]) else 1
     if len(argv) != 6:

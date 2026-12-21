@@ -1896,7 +1896,7 @@ REVIEW_LEFT_OUT = "bytes, left out: not selected for this read ====="
 REVIEW_COUNT = ('echo "left_out=$(grep -cE \'^===== .+: [0-9]+ bytes, left out: not selected for this read =====$\' /tmp/pages.txt || true)" >> "$GITHUB_OUTPUT"')
 REVIEW_COUNT_IN = "LEFT_OUT: ${{ steps.gather.outputs.left_out }}"
 REVIEW_TOLD = ('echo "This change is read as $CLASS at effort $EFFORT with a selection of the repository:"',
-               'echo "severity needs-context naming the missing evidence; only a complete request can continue once."',
+               'echo "severity needs-context naming eligible missing evidence under the scope below."',
                "CLASS: ${{ steps.gather.outputs.class }}")
 # (the files a change touches, the class it must be read as). None is a list
 # git could not make, which must stop the block rather than read as anything.
@@ -2403,7 +2403,7 @@ ROUTE_FIRST = READ_ASK
 ROUTE_DERIVE = ('derive() { python3 "$reg/ask.py" derive "$out" || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' '
                 '> "$out"; }')
 ROUTE_LAST = 'echo "verdict=$verdict" >> "$GITHUB_OUTPUT"'
-# Cases supply a tempting successful fallback so an accidental second call fails the test.
+# Cases supply a tempting second answer where the route must stop.
 ROUTE_CASES = tuple(
     (reason, result, (0, "clean"), fallback, 600, ([ORDINARY_ROLE], verdict))
     for fallback in ("", FALLBACK_ROLE)
@@ -2417,7 +2417,6 @@ ROUTE_CASES = tuple(
         ("partial request", (0, "shortpartial"), "blocking"),
         ("empty review seeking context", (0, "short", ""), "blocking"),
         ("missing context outside the packet", (0, "shortbadpath"), "blocking"),
-        ("empty answer", (1, "empty"), None),
         ("no verdict despite a successful exit", (0, ""), None),
         ("transport failure", (1, ""), None),
         ("timeout", (124, ""), None),
@@ -2440,8 +2439,22 @@ ROUTE_CASES = tuple(
         ("still incomplete", (0, "short"), "blocking"), ("timeout", (124, ""), "blocking"),
         ("blank", (0, ""), "blocking"), ("too brief", (0, "clean", "tiny"), "blocking"),
         ("budget refused", (1, "budget"), "parked-budget"),
-        ("provider refused after dispatch", (1, "limit"), "blocking"))
-) + (("too late to continue", (0, "short"), (0, "clean"), "", 10, ([ORDINARY_ROLE], "blocking")),)
+        ("provider refused after dispatch", (1, "limit"), "parked-provider"))
+) + tuple(
+    ("an empty first answer then " + what, (1, "empty"), reply, fallback, 600, ([ORDINARY_ROLE]*2, verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for what, reply, verdict in (
+        ("clean", (0, "clean"), "clean"),
+        ("another empty answer", (1, "empty"), None),
+        ("a request for evidence", (0, "short"), "blocking"),
+        ("a finding", (0, "blocking"), "blocking"),
+        ("a spending refusal", (1, "budget"), None),
+        ("a provider refusal", (1, "limit"), None),
+        ("a timeout", (124, ""), None))
+) + (
+    ("too late to continue", (0, "short"), (0, "clean"), "", 10, ([ORDINARY_ROLE], "blocking")),
+    ("too late after a blank", (1, "empty"), (0, "clean"), "", 10, ([ORDINARY_ROLE], None)),
+)
 REVIEW_READ = ("Addressed to the CTO. I read the diff against main's tip and the pages it touches, "
                "and checked each changed line against the brief and the pages beside it. Nothing "
                "blocking. I did not run check.sh, so the caps rest on CI. Fairly sure.")
@@ -2462,11 +2475,10 @@ def route_says(block, first, second, fallback, left):
             out='{d}/resp.json'; err='{d}/err.txt'; : > "$err"
             fail() {{ echo "failed: $1"; exit 3; }}
             why() {{
-              if [ "$(jq -r '.subtype // empty' "$out")" = budget_refused ]; then
-                echo "budget refused: the slice parks"
-              else
-                echo "a reason"
-              fi
+              case "$(jq -r '.subtype // empty' "$out")" in
+                budget_refused|provider_limit) echo "budget refused: the slice parks" ;;
+                *) echo "a reason" ;;
+              esac
             }}
             ledger='{d}/attempts.jsonl'
             ask() {{
@@ -2545,12 +2557,18 @@ def route_says(block, first, second, fallback, left):
     # verdict* reads the `verdict=` line in $GITHUB_OUTPUT, not the shell's
     # variable, so a case holds the file: one line, saying what the read said,
     # and none at all from a read that failed.
-    if len(asked) == 2 and second[1] == "budget" and p.returncode == 3 and not written:
+    if len(asked) == 2 and first[1] == "short" and second[1] == "budget" and p.returncode == 3 and not written:
         required = ("failed: budget refused:", "100 bytes and 9 tokens in, 2 tokens out, cost 0.01 USD",
                     "plan: answered, 0.01 USD", "plan: budget refused, 0 USD",
                     "cash, all attempts: 0 USD", "unresolved: 0")
         return asked, ("parked-budget" if all(x in p.stdout + spend_text for x in required)
                        else "lost first usage or claimed objection on pre-send refusal")
+    if len(asked) == 2 and first[1] == "short" and second[1] == "limit" and p.returncode == 3 and not written:
+        required = ("failed: budget refused:", "plan: answered, 0.01 USD",
+                    "plan: budget refused by the provider's limit, cost unknown",
+                    "plan, all attempts: unknown (0.01 USD known, 1 attempt(s) unknown)")
+        return asked, ("parked-provider" if all(x in p.stdout + spend_text for x in required)
+                       else "lost first usage or treated a sent provider refusal as unspent")
     if spent and spent != [str(sent if len(asked) > 1 else 100)]:
         return asked, "spent %s bytes, not the %d the last request was sent" % (spent, sent)
     done = re.search(r"^done: (\w+)$", p.stdout, re.M)
@@ -2611,7 +2629,7 @@ def route_faults(text, path):
         lost.append("the protected caller's exact evidence scope is promised in the prompt")
     if (type(reserved) is not int or reserved != 2 or [c.strip() for c in calls] != ['ask "$ROLE"'] * reserved
             or r.count(READ_ASK) != reserved or r.count('python3 -IB "$reg/ask.py" supplement') != 1):
-        lost.append("one primary and at most one evidence continuation, both reserved and on the same role")
+        lost.append("one primary and at most one bounded recovery call, both reserved and on the same role")
     if lost:
         return lost
     for what, first, second, fallback, left, want, *rest in ROUTE_CASES:
@@ -2657,12 +2675,13 @@ ROUTE_LOOSENINGS = (
     ("an empty refusal failed as unread, as before #110", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[REVIEW_WORKFLOW][0], REVIEW_TAKEN[REVIEW_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[REVIEW_WORKFLOW][0], 1)),
     ("an empty refusal failed as unread, as before #110", PRODUCT_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[PRODUCT_WORKFLOW][0], REVIEW_TAKEN[PRODUCT_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[PRODUCT_WORKFLOW][0], 1)),
     # The budget and the recovery path (decision 0014, D and F(2)).
-    ("a second request after an empty result", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$ROLE" "$left"', 1)),
+    ("a second request after any unusable result", None, lambda t: t.replace("no_verdict|not_derived) recovery=empty", "*) recovery=empty", 1)),
+    ("the existing empty answer retry removed", None, lambda t: t.replace("no_verdict|not_derived) recovery=empty", "no_verdict|not_derived) :", 1)),
     ("a fallback behind the primary", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$FALLBACK" "$left"', 1)),
     ("the first read's verdict left to the model", None, lambda t: t.replace("          [ \"$rc\" -ne 0 ] || derive\n", "", 1)),
-    ("the continuation left to the model", None, lambda t: t.replace('                [ "$rc" -ne 0 ] || derive', '                :', 1)),
+    ("the continuation left to the model", None, lambda t: t.replace('              [ "$rc" -ne 0 ] || derive', '              :', 1)),
     ("missing evidence treated as available", None, lambda t: t.replace('if python3 -IB "$reg/ask.py" supplement', 'if true || python3 -IB "$reg/ask.py" supplement', 1)),
-    ("a pre-send budget refusal signed as an objection", None, lambda t: t.replace('python3 "$reg/ask.py" record continuation-budget-refused "$ledger"; then', 'false; then', 1)),
+    ("a pre-send budget refusal signed as an objection", None, lambda t: t.replace('python3 "$reg/ask.py" record continuation-budget-refused "$ledger" "$(subtype_of)"; then', 'false; then', 1)),
     ("a shortfall left unsigned", None, lambda t: t.replace('python3 "$reg/ask.py" incomplete "$out"', "true", 1)),
 
 )
@@ -9034,8 +9053,8 @@ LINK_TAKEN = ('while IFS= read -r -d \'\' f; do case "$carried" in *" $f "*) con
               'add "$f" || true; done < "$t/linked.txt"')
 LINK_FAILED = ('echo "the source the change imports could not be linked, so this read carries the '
                'touched files alone"')
-LINK_TOLD = ('echo "One hop is not the boundary: a change that could not be judged for want of a '
-             'file gets a blocking finding naming it."')
+LINK_TOLD = ('echo "If the change cannot be judged because eligible evidence is missing, '
+             'make a needs-context finding naming it."')
 # The reader is told a failed link too, not only the log (#129's first read, 2).
 LINK_FAILED_READ = ("printf '\\n===== the source the change imports could not be linked; only the "
                     "touched files are here =====\\n' >> \"$pages\"")
@@ -9136,7 +9155,7 @@ def link_faults(text):
     if LINK_TAKEN in g and (LINK_AFTER not in g or g.index(LINK_TAKEN) < g.index(LINK_AFTER)):
         lost.append("the touched files carried before the linked ones, so the budget spends on the change first")
     if not read or LINK_TOLD not in text[read[0]:read[1]]:
-        lost.append("the reviewer told one hop is not the boundary (`%s`)" % LINK_TOLD)
+        lost.append("the reviewer told to name eligible missing evidence (`%s`)" % LINK_TOLD)
     program = _picker(text, LINK_CALL)
     if program is None:
         lost.append("the linker, called as `%s` — the tree's names and the touched code, "
