@@ -1810,7 +1810,7 @@ READ_BEGAN = "began=$(date +%s)"
 READ_TOOK = ("took=$(( $(date +%s) - began ))",
              'echo "spent=$read_bytes bytes, $((took / 60)) min $((took % 60)) s" >> "$GITHUB_OUTPUT"')
 READ_ANSWERED = '[ "$rc" -eq 0 ] || fail "$(why)"'
-READ_ASK = 'ask "$ROLE" "$bound" || rc=$?'
+READ_ASK = 'ask "$ROLE" "$left" || rc=$?'
 # BLOCKING OR ADVISORY (#79's ninth read, the ninth to leave only notes it said
 # should not hold the change). The brief allows two rounds and then leaves a
 # trade-off standing on the pull request as the CTO's call; the gate opened only
@@ -1896,7 +1896,7 @@ REVIEW_LEFT_OUT = "bytes, left out: not selected for this read ====="
 REVIEW_COUNT = ('echo "left_out=$(grep -cE \'^===== .+: [0-9]+ bytes, left out: not selected for this read =====$\' /tmp/pages.txt || true)" >> "$GITHUB_OUTPUT"')
 REVIEW_COUNT_IN = "LEFT_OUT: ${{ steps.gather.outputs.left_out }}"
 REVIEW_TOLD = ('echo "This change is read as $CLASS at effort $EFFORT with a selection of the repository:"',
-               'echo "severity needs-context naming it, and you will be read once more with it."',
+               'echo "severity needs-context naming eligible missing evidence under the scope below."',
                "CLASS: ${{ steps.gather.outputs.class }}")
 # (the files a change touches, the class it must be read as). None is a list
 # git could not make, which must stop the block rather than read as anything.
@@ -2297,7 +2297,7 @@ CLASS_LOOSENINGS = (
     ("every change read as words", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1].replace('"$class"', "words"), 1)),
     ("a file left out unnamed", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1] + "\n          sed -i '/left out/d' /tmp/pages.txt", 1)),
     ("the reviewer not told", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "."', 1)),
-    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("you will be read once more with it.", "say so.", 1)),
+    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "Clear even if evidence is missing."', 1)),
     ("the class kept from the read", REVIEW_WORKFLOW, lambda t: t.replace("          " + REVIEW_TOLD[2] + "\n", "", 1)),
     # The six classes (#86): each arm taken out, reordered, or blinded to case.
     ("the gate read as ordinary", None, _without_arm(RISK_GATE)),
@@ -2382,17 +2382,9 @@ def _check_class_loosenings():
     return bad
 
 
-# THE ROLE, READ (decision 0008). Each reviewer resolves the class's role from
-# the registry inside the read — review.yml from the protected branch, never the
-# head it reads, and review-product.yml from this repository's checkout, which
-# the door holds to main — and asks it once. A role that gives no verdict, or
-# clears the change without a review behind it, hands the read to its fallback;
-# with no fallback, or none that answers, the step fails and the verdict is
-# `neutral`: unread, the gate red.
-# The reading block is run, not read, on ROUTE_CASES below: one block, from
-# `reviewed()` to the verdict, as the job runs it.
-ROUTE_RESOLVE = ('EFFORT=$(resolve "$ROLE" effort) || fail "the registry could not resolve $ROLE"',
-                 'FALLBACK=$(resolve "$ROLE" fallback) || fail "the registry could not resolve $ROLE"')
+# THE ROLE, READ. Each reviewer resolves its role from protected main.
+# Run the actual reading block with a stub provider: one ask, never fail open.
+ROUTE_RESOLVE = ('EFFORT=$(resolve "$ROLE" effort) || fail "the registry could not resolve $ROLE"',)
 ROUTE_REGISTRY = {
     REVIEW_WORKFLOW: 'git show "origin/$DEFAULT_BRANCH:model-registry/$f" '
                      '> "$reg/$f" || fail "the protected branch holds no model-registry/$f"',
@@ -2404,134 +2396,71 @@ ROUTE_MAIN = "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"
 ROUTE_CASH = "REVIEW_CASH_WEEKLY: ${{ secrets.REVIEW_CASH_WEEKLY }}"
 ROUTE_ASK_GUARD = ('case "$effort" in %s) ;; *) printf \'{"is_error":true,"subtype":"no_effort"}\\n\' '
                    '> "$out"; : > "$err"; return 2 ;; esac' % REVIEW_EFFORT)
-ROUTE_FIRST = "fell_back=no"
+ROUTE_FIRST = READ_ASK
 # The verdict is derived from the findings, after every read that exited clean,
 # and a derivation that goes wrong leaves an answer with no verdict, never the
 # model's own word (decision 0014, position C).
 ROUTE_DERIVE = ('derive() { python3 "$reg/ask.py" derive "$out" || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' '
                 '> "$out"; }')
 ROUTE_LAST = 'echo "verdict=$verdict" >> "$GITHUB_OUTPUT"'
-# (what happens, the primary's exit and verdict, the fallback's, the fallback
-# role or none, seconds left when the fallback would start, what must follow:
-# the roles asked in order, and the verdict read or None for a read that fails).
-# An exit and verdict may carry a third item, the review written with it; left
-# out, it is REVIEW_READ, a review that says what it read; None leaves the
-# answer with no `review` at all.
-ROUTE_CASES = (
-    ("the role answers clean", (0, "clean"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], "clean")),
-    ("the role answers blocking, which is an answer, never a reason to ask again",
-     (0, "blocking"), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role cannot be reached", (1, ""), (0, "advisory"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "advisory")),
-    ("the role runs out of time", (124, ""), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("the role answers with no verdict", (0, ""), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("neither answers", (1, ""), (1, ""), FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("neither answers with a verdict", (0, ""), (0, ""), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("no time is left for the fallback", (1, ""), (0, "clean"), FALLBACK_ROLE, 30, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role cannot be reached", (1, ""), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role answers", (0, "advisory"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE], "advisory")),
-    # Whatever a read wrote, one that exited in error is not taken, and nor is
-    # a verdict the schema does not hold.
-    ("the role exits in error with a verdict written, and no time is left", (1, "clean"),
-     (0, "clean"), FALLBACK_ROLE, 30, ([ORDINARY_ROLE], None)),
-    ("the fallback exits in error with a verdict written", (1, ""), (1, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    ("the fallback answers a finding of a severity outside the schema", (1, ""), (0, "findings"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    # THE VERDICT IS DERIVED (decision 0014, position C): findings in, the one
-    # verdict out. A severity the schema does not hold clears nothing; one
-    # blocking finding among advisories is a refusal and never asked again; and a
-    # verdict word of the model's own, `clean` over a blocking finding, is ignored.
-    ("the role answers a finding of unknown severity, which clears nothing", (0, "findings"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], "clean")),
-    ("the role answers advisory findings and a blocking one", (0, "mixed"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], "blocking")),
-    ("the role sends a verdict of its own, clean, over a blocking finding", (0, "stray"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    # A verdict with nothing read behind it is no answer. #108's first read on
-    # 50a4688: `clean`, and a review of three dots, 15 tokens out against
-    # 129,357 in, and the gate opened on it. The same commit read again wrote
-    # 9,593 tokens.
-    ("the role answers clean with a review of three dots, as #108's first read did",
-     (0, "clean", "..."), (0, "advisory"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], "advisory")),
-    ("no fallback, and the role answers clean with a review of three dots",
-     (0, "clean", "..."), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("neither writes a review with anything in it", (0, "clean", "..."), (0, "advisory", " "),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE], None)),
-    # A refusal is an answer however short (#110's first read): a terse
-    # `blocking` is never handed to a reader who might clear the commit.
-    ("the role refuses in three dots, and the fallback would answer clean",
-     (0, "blocking", "..."), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("no fallback, and the role refuses in three dots",
-     (0, "blocking", "..."), (0, "clean"), "", 600, ([ORDINARY_ROLE], "blocking")),
-    # And with no review at all, signed a failure since #110 where it had gone
-    # unread (#111's read, advisory 2: the sentence was prose no case held).
-    ("no fallback, and the role refuses with no review at all",
-     (0, "blocking", None), (0, "clean"), "", 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role refuses with no review at all, and the fallback would answer clean",
-     (0, "blocking", None), (0, "clean"), FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking")),
-    ("the role answers clean in three dots, and the fallback refuses in three",
-     (0, "clean", "..."), (0, "blocking", "..."), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, FALLBACK_ROLE], "blocking")),
-    # The bar, pinned on both sides: 100 characters that are not whitespace.
-    ("no fallback, and the role's review is one character short of the bar",
-     (0, "clean", " \n".join(["x" * 33] * 3)), (0, "clean"), "", 600, ([ORDINARY_ROLE], None)),
-    ("no fallback, and the role's review just clears the bar",
-     (0, "clean", " \n".join(["x" * 33] * 3) + "x"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE], "clean")),
-    # A READ SHORT OF CONTEXT (decision 0014, F(2)): read once more by the role
-    # that answered, with what it named, and never a third time. The re-read's
-    # answer is the eighth item, (exit, word); a ninth, False, is a `more()`
-    # that could add nothing.
-    ("the role is short of context, and its one re-read is clean", (0, "short"), (0, "advisory"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("the role is short twice, which signs blocking and asks no third time", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (0, "short")),
-    ("a real blocking finding beside a shortfall, which is never re-read", (0, "shortmix"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    ("the role is short, and nothing it named could be added", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean"), False),
-    ("the role is short, naming no path a read may fetch", (0, "shortbadpath"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    # Four files asked for: every one is handed to `more()`, which gives three
-    # and marks the fourth (#187), so the re-read happens and its answer stands.
-    ("the role is short of four files, and its re-read is clean", (0, "shortfour"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("the role is short, and its re-read fails", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (1, "")),
-    ("the role is short, and no time is left to read again", (0, "short"), (0, "clean"),
-     FALLBACK_ROLE, 30, ([ORDINARY_ROLE], "blocking"), (0, "clean")),
-    ("the role fails, the fallback is short, and the fallback's re-read is clean", (1, ""), (0, "short"),
-     FALLBACK_ROLE, 600, ([ORDINARY_ROLE, FALLBACK_ROLE, FALLBACK_ROLE], "clean"), (0, "clean")),
-    # A BUDGET REFUSAL PARKS (decision 0014, D): never signed as a model's
-    # refusal, and never handed to a fallback.
-    ("the spending check refuses the read", (1, "budget"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], None)),
-    ("the provider's own limit refuses the read", (1, "limit"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE], None)),
-    ("the spending check refuses the re-read", (0, "short"), (0, "clean"), FALLBACK_ROLE, 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], None), (1, "budget")),
-    # AN EMPTY ANSWER IS ASKED ONCE MORE (decision 0018: Adonis80/Hemz-OS#140 at
-    # deafb83, #171 at 82 KB), inside the round's two reads, and a second empty
-    # one is never signed as a verdict.
-    ("no fallback, the role answers empty, and its one more read is clean", (1, "empty"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], "clean"), (0, "clean")),
-    ("no fallback, and the role answers empty twice", (1, "empty"), (0, "clean"), "", 600,
-     ([ORDINARY_ROLE, ORDINARY_ROLE], None), (1, "empty")),
-    ("no fallback, an empty answer, then a shortfall, which is not read a third time", (1, "empty"), (0, "clean"),
-     "", 600, ([ORDINARY_ROLE, ORDINARY_ROLE], "blocking"), (0, "short")),
+# Cases supply a tempting second answer where the route must stop.
+ROUTE_CASES = tuple(
+    (reason, result, (0, "clean"), fallback, 600, ([ORDINARY_ROLE], verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for reason, result, verdict in (
+        ("clean", (0, "clean"), "clean"),
+        ("advisory", (0, "advisory"), "advisory"),
+        ("blocking", (0, "blocking"), "blocking"),
+        ("an empty or terse blocking answer", (0, "blocking", ""), "blocking"),
+        ("blocking dominates a missing-context request", (0, "shortmix"), "blocking"),
+        ("context with advisory", (0, "shortadvice"), "blocking"),
+        ("partial request", (0, "shortpartial"), "blocking"),
+        ("empty review seeking context", (0, "short", ""), "blocking"),
+        ("missing context outside the packet", (0, "shortbadpath"), "blocking"),
+        ("no verdict despite a successful exit", (0, ""), None),
+        ("transport failure", (1, ""), None),
+        ("timeout", (124, ""), None),
+        ("nonzero exit with apparent clean output", (1, "clean"), None),
+        ("unsupported severity", (0, "findings"), None),
+        ("a purported clean verdict cannot override a block", (0, "stray"), "blocking"),
+        ("clean without prose", (0, "clean", None), None),
+        ("advisory with a tiny review", (0, "advisory", "one line"), None),
+        ("review one character below the bar", (0, "clean", "x" * 99), None),
+        ("review exactly at the bar", (0, "clean", "x" * 100), "clean"),
+        ("spending refused", (1, "budget"), None),
+        ("provider limit", (1, "limit"), None),
+    )
+) + tuple(
+    ("a pure request then " + what, (0, "short"), reply, fallback, 600, ([ORDINARY_ROLE]*2, verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for what, reply, verdict in (
+        ("clean", (0, "clean"), "clean"), ("advisory", (0, "advisory"), "advisory"),
+        ("blocking", (0, "blocking"), "blocking"), ("mixed", (0, "shortmix"), "blocking"),
+        ("still incomplete", (0, "short"), "blocking"), ("timeout", (124, ""), "blocking"),
+        ("blank", (0, ""), "blocking"), ("too brief", (0, "clean", "tiny"), "blocking"),
+        ("budget refused", (1, "budget"), "parked-budget"),
+        ("provider refused after dispatch", (1, "limit"), "parked-provider"))
+) + tuple(
+    ("an empty first answer then " + what, (1, "empty"), reply, fallback, 600, ([ORDINARY_ROLE]*2, verdict))
+    for fallback in ("", FALLBACK_ROLE)
+    for what, reply, verdict in (
+        ("clean", (0, "clean"), "clean"),
+        ("another empty answer", (1, "empty"), None),
+        ("a request for evidence", (0, "short"), "blocking"),
+        ("a finding", (0, "blocking"), "blocking"),
+        ("a spending refusal", (1, "budget"), None),
+        ("a provider refusal", (1, "limit"), None),
+        ("a timeout", (124, ""), None))
+) + (
+    ("too late to continue", (0, "short"), (0, "clean"), "", 10, ([ORDINARY_ROLE], "blocking")),
+    ("too late after a blank", (1, "empty"), (0, "clean"), "", 10, ([ORDINARY_ROLE], None)),
 )
 REVIEW_READ = ("Addressed to the CTO. I read the diff against main's tip and the pages it touches, "
                "and checked each changed line against the brief and the pages beside it. Nothing "
                "blocking. I did not run check.sh, so the caps rest on CI. Fairly sure.")
 
 
-def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok=True):
+def route_says(block, first, second, fallback, left):
     """Run the reading block with a stub `ask()`. (roles asked, verdict read or None), a
     `written […]` string when the output file's verdict lines disagree with it, or None."""
     with tempfile.TemporaryDirectory() as d:
@@ -2545,13 +2474,18 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
             set -euo pipefail
             out='{d}/resp.json'; err='{d}/err.txt'; : > "$err"
             fail() {{ echo "failed: $1"; exit 3; }}
-            why() {{ echo "a reason"; }}
+            why() {{
+              case "$(jq -r '.subtype // empty' "$out")" in
+                budget_refused|provider_limit) echo "budget refused: the slice parks" ;;
+                *) echo "a reason" ;;
+              esac
+            }}
             ledger='{d}/attempts.jsonl'
-            more() {{ [ -z "$MORE_FAILS" ] && printf '%0120d' 0 >> '{d}/prompt.txt'; }}
             ask() {{
               role=$1 model="model-of-$1" effort=high
               echo "$1" >> '{d}/asked'
-              if [ "$(grep -cx -- "$1" '{d}/asked')" -gt 1 ]; then r=$R_RC; v=$R_V; w=$REVIEW_READ_W; n=""
+              if [ "$(wc -l < '{d}/asked')" -gt 2 ]; then exit 7
+              elif [ "$(wc -l < '{d}/asked')" -eq 2 ]; then r=$F_RC; v=$F_V; w=$F_W; n=$F_NONE
               elif [ "$1" = "$ROLE" ]; then r=$P_RC; v=$P_V; w=$P_W; n=$P_NONE; else r=$F_RC; v=$F_V; w=$F_W; n=$F_NONE; fi
               if [ "$v" = budget ] || [ "$v" = limit ]; then
                 jq -cn --arg s "$v" '{{is_error: true, subtype: (if $s == "budget" then "budget_refused" else "provider_limit" end)}}' > "$out"
@@ -2568,9 +2502,10 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
                     mixed: [{{severity: "advisory", text: "a finding"}}, {{severity: "blocking", text: "another"}}],
                     stray: [{{severity: "blocking", text: "a finding"}}],
                     short: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}],
+                    shortadvice: [{{severity: "needs-context", text: "missing", files: ["check.sh"]}}, {{severity: "advisory", text: "also"}}],
+                    shortpartial: [{{severity: "needs-context", text: "missing", files: ["check.sh","missing.md"]}}],
                     shortmix: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}, {{severity: "blocking", text: "another", files: []}}],
                     shortbadpath: [{{severity: "needs-context", text: "a finding", files: ["../outside"]}}],
-                    shortfour: [{{severity: "needs-context", text: "a finding", files: ["a.md", "b.md", "c.md", "d.md"]}}],
                     clean: []}}[$v] // [{{severity: "critical", text: "a finding"}}]) as $f
                   | {{result: ((if $n == "1" then {{findings: $f}} else {{findings: $f, review: $w}} end
                                | if $v == "stray" then . + {{verdict: "clean"}} else . end
@@ -2579,6 +2514,11 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
                      usage: {{input_tokens: 9, output_tokens: 2}}, total_cost_usd: 0.01}}' > "$out"
               else
                 printf '{{"is_error":true,"subtype":"x"}}\\n' > "$out"
+              fi
+              if [ "$F_V" = budget ] || [ "$F_V" = limit ]; then
+                local attempt
+                attempt=$(python3 '{reg}/ask.py' record open "$ledger" "$role" "$model" claude-code)
+                python3 '{reg}/ask.py' record close "$ledger" "$attempt" "$r" "$out"
               fi
               return "$r"
             }}
@@ -2590,13 +2530,14 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
         script = stub + body + '\necho "done: $verdict"\n'
         with open(os.path.join(d, "route.sh"), "w", encoding="utf-8") as f:
             f.write(script)
-        env = dict(os.environ, ROLE=ORDINARY_ROLE, FALLBACK=fallback, CLASS="code",
+        os.symlink(os.getcwd(), os.path.join(d, "product"))
+        env = dict(os.environ, ROLE=ORDINARY_ROLE, FALLBACK=fallback, CLASS="code", GITHUB_WORKSPACE=os.getcwd(),
+                   SHA=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                    P_RC=str(first[0]), P_V=first[1], F_RC=str(second[0]), F_V=second[1],
                    P_W=first[2] if len(first) > 2 and first[2] is not None else REVIEW_READ,
                    F_W=second[2] if len(second) > 2 and second[2] is not None else REVIEW_READ,
                    P_NONE="1" if len(first) > 2 and first[2] is None else "",
                    F_NONE="1" if len(second) > 2 and second[2] is None else "",
-                   R_RC=str(again[0]), R_V=again[1], REVIEW_READ_W=REVIEW_READ, MORE_FAILS="" if more_ok else "1",
                    GITHUB_OUTPUT=os.path.join(d, "out"), GITHUB_STEP_SUMMARY=os.path.join(d, "summary"))
         try:
             p = subprocess.run(["bash", os.path.join(d, "route.sh")], env=env, capture_output=True,
@@ -2605,18 +2546,30 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
             out = os.path.join(d, "out")
             written = ([l.split("=", 1)[1] for l in open(out, encoding="utf-8").read().splitlines()
                         if l.startswith("verdict=")] if os.path.exists(out) else [])
-            # The bytes the spend line says, against what the last request was
-            # sent: a re-read carries the files `more()` added.
+            # The bytes the spend line says, against the request actually sent.
             spent = ([l.split("=", 1)[1].split()[0] for l in open(out, encoding="utf-8").read().splitlines()
                       if l.startswith("spent=")] if os.path.exists(out) else [])
             sent = sum(os.path.getsize(os.path.join(d, f)) for f in ("prompt.txt", "system.txt"))
+            spend_text = open(out, encoding="utf-8").read() if os.path.exists(out) else ""
         except (OSError, subprocess.SubprocessError):
             return None
     # WHAT IS SIGNED IS WHAT WAS WRITTEN (#111's second read, advisory). *Sign the
     # verdict* reads the `verdict=` line in $GITHUB_OUTPUT, not the shell's
     # variable, so a case holds the file: one line, saying what the read said,
     # and none at all from a read that failed.
-    if spent and spent != [str(sent)]:
+    if len(asked) == 2 and first[1] == "short" and second[1] == "budget" and p.returncode == 3 and not written:
+        required = ("failed: budget refused:", "100 bytes and 9 tokens in, 2 tokens out, cost 0.01 USD",
+                    "plan: answered, 0.01 USD", "plan: budget refused, 0 USD",
+                    "cash, all attempts: 0 USD", "unresolved: 0")
+        return asked, ("parked-budget" if all(x in p.stdout + spend_text for x in required)
+                       else "lost first usage or claimed objection on pre-send refusal")
+    if len(asked) == 2 and first[1] == "short" and second[1] == "limit" and p.returncode == 3 and not written:
+        required = ("failed: budget refused:", "plan: answered, 0.01 USD",
+                    "plan: budget refused by the provider's limit, cost unknown",
+                    "plan, all attempts: unknown (0.01 USD known, 1 attempt(s) unknown)")
+        return asked, ("parked-provider" if all(x in p.stdout + spend_text for x in required)
+                       else "lost first usage or treated a sent provider refusal as unspent")
+    if spent and spent != [str(sent if len(asked) > 1 else 100)]:
         return asked, "spent %s bytes, not the %d the last request was sent" % (spent, sent)
     done = re.search(r"^done: (\w+)$", p.stdout, re.M)
     if p.returncode == 0 and done:
@@ -2627,7 +2580,7 @@ def route_says(block, first, second, fallback, left, again=(0, "clean"), more_ok
 
 
 def route_faults(text, path):
-    """What a reviewer has lost of reading by the registry's role, with its fallback, never open."""
+    """What a reviewer has lost of one bounded, fail-closed review."""
     lost = []
     span = _step_span(text, "Read it")
     r = text[span[0]:span[1]] if span else ""
@@ -2656,8 +2609,8 @@ def route_faults(text, path):
     # in capitals) passes it, and only the reader of the diff guards that
     # region until the harness runs to the end of the step.
     block = _block(r, lambda l: l == REVIEW_TEST, lambda l: l == ROUTE_LAST)
-    if block is None or "answered() {" not in block or ROUTE_FIRST not in block:
-        lost.append("one reading block from `%s`, through `answered()` and `%s`, to `%s`"
+    if block is None or ROUTE_FIRST not in block:
+        lost.append("one reading block from `%s`, through `%s`, to `%s`"
                     % (REVIEW_TEST, ROUTE_FIRST, ROUTE_LAST))
         return lost
     # One line of *Read it* writes the verdict the next step signs, and it is the
@@ -2668,51 +2621,29 @@ def route_faults(text, path):
               if "GITHUB_OUTPUT" in l and "verdict" in l and not l.strip().startswith("#")]
     if writes != [ROUTE_LAST]:
         lost.append("one line writing the verdict, `%s`, and no other (it has %s)" % (ROUTE_LAST, writes))
-    # The route today is the registry's: a fallback behind a reviewer role, or none.
-    try:
-        roles = json.load(open(REGISTRY, encoding="utf-8")).get("roles") or {}
-        behind = any((roles.get(r) or {}).get("fallback") for r in (ORDINARY_ROLE, RISKY_ROLE))
-    except (OSError, ValueError, AttributeError):
-        behind = True
-    most = 0
+    calls = re.findall(r'^\s*ask "\$[A-Za-z_]+"', r, re.M)
+    import runpy
+    caller = runpy.run_path(CALLER)
+    reserved = caller["RUN_ATTEMPTS"]
+    if r.count('echo "' + caller["EVIDENCE_GUIDANCE"] + '"') != 1:
+        lost.append("the protected caller's exact evidence scope is promised in the prompt")
+    if (type(reserved) is not int or reserved != 2 or [c.strip() for c in calls] != ['ask "$ROLE"'] * reserved
+            or r.count(READ_ASK) != reserved or r.count('python3 -IB "$reg/ask.py" supplement') != 1):
+        lost.append("one primary and at most one bounded recovery call, both reserved and on the same role")
+    if lost:
+        return lost
     for what, first, second, fallback, left, want, *rest in ROUTE_CASES:
         got = route_says(block, first, second, fallback, left, *rest)
         if got != want:
-            lost.append("when %s, the roles %s asked and %s (it was %s)"
-                        % (what, want[0], "the verdict %s read" % want[1] if want[1] else
-                           "the read failed, never open", got))
-        if isinstance(got, tuple):
-            most = max(most, len([r for r in got[0] if behind or r != FALLBACK_ROLE]))
-    # WHAT A READ IN FLIGHT IS RESERVED AT (decision 0014, D): the spending
-    # check counts each read elsewhere as RUN_ATTEMPTS requests, so that is
-    # the most this block asks of the roles today's route has: never fewer,
-    # and never more (the registry names no fallback since #156, so the
-    # role's request and its one re-read).
-    try:
-        spec = importlib.util.spec_from_file_location("ask_for_routes", CALLER)
-        caller = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(caller)
-        reserved = caller.RUN_ATTEMPTS
-    except (OSError, ImportError, AttributeError, SyntaxError):
-        reserved = None
-    if not isinstance(reserved, int) or reserved != most:
-        lost.append("a read in flight reserved at the %d requests a read can send (the caller's "
-                    "RUN_ATTEMPTS is %s)" % (most, reserved))
+            lost.append("when %s, expected %s (got %s)" % (what, want, got))
     return lost
 
 
-# The review behind a verdict that opens the gate (#109): one test,
-# `reviewed()`, run in `answered()` so an empty `clean` or `advisory` hands over
-# to the fallback, and on the review the gate publishes so with no fallback it
-# fails; and, per file, that last line beside the one it replaced, which took
-# any review at all. A `blocking` is exempt from both (REFUSAL_*): a terse one
-# stands, and so does one with no review at all, which before #110 went unread.
+# A passing verdict needs a substantial review (#109). A blocking finding
+# stands regardless of length; the guard tests the actual publication path.
 REVIEW_TEST = r'''reviewed() { jq -Rse 'gsub("\\s"; "") | length >= 100' > /dev/null 2>&1; }'''
-REVIEW_WEIGHED = ("jq -r '.result // empty' \"$out\" 2>/dev/null | jq -r '.review // empty' 2>/dev/null "
-                  "| reviewed")
 REVIEW_FAIL = 'fail "the reviewer\'s review was under 100 characters, not counting whitespace"'
 REFUSAL_KEPT = '[ "$verdict" = blocking ] || '
-REFUSAL_ANSWERED = "blocking|needs-context) return 0 ;;\n              clean|advisory)"
 REVIEW_TAKEN = {
     REVIEW_WORKFLOW: (REFUSAL_KEPT + "reviewed < /tmp/review.md || " + REVIEW_FAIL,
                       '[ -s /tmp/review.md ] || fail "the reviewer returned no review"'),
@@ -2726,15 +2657,8 @@ ROUTE_LOOSENINGS = (
     ("a role the registry cannot resolve read anyway", None, lambda t: t.replace(ROUTE_RESOLVE[0], 'EFFORT=$(resolve "$ROLE" effort) || EFFORT=high', 1)),
     ("an effort the ask never checks", None, lambda t: t.replace(ROUTE_ASK_GUARD, "true", 1)),
     ("a read let in below high again", None, lambda t: t.replace(ROUTE_ASK_GUARD, ROUTE_ASK_GUARD.replace("in %s)" % REVIEW_EFFORT, "in medium|%s)" % REVIEW_EFFORT, 1), 1)),
-    ("the fallback never asked", None, lambda t: t.replace('ask "$FALLBACK" "$left" || rc=$?', "true", 1)),
-    ("the fallback asked after an answer", None, lambda t: t.replace('{ [ "$rc" -ne 0 ] || ! answered; }', "true", 1)),
-    ("an answer with no verdict taken", None, lambda t: t.replace('{ [ "$rc" -ne 0 ] || ! answered; }', '[ "$rc" -ne 0 ]', 1)),
-    ("a failure forgotten when no time is left", None, lambda t: t.replace('            if [ "$left" -ge 60 ]; then\n              rc=0\n', '            rc=0\n            if [ "$left" -ge 60 ]; then\n', 1)),
     ("a failed read never named", None, lambda t: t.replace("          " + READ_ANSWERED + "\n", "", 1)),
-    ("the first read's verdict left to the model", None, lambda t: t.replace('          ask "$ROLE" "$bound" || rc=$?\n          [ "$rc" -ne 0 ] || derive\n', '          ask "$ROLE" "$bound" || rc=$?\n', 1)),
-    ("the fallback's verdict left to the model", None, lambda t: t.replace('              ask "$FALLBACK" "$left" || rc=$?\n              [ "$rc" -ne 0 ] || derive\n', '              ask "$FALLBACK" "$left" || rc=$?\n', 1)),
     ("a derivation that fails open", None, lambda t: t.replace(' || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' > "$out"; }', ' || true; }', 1)),
-    ("a verdict with no review behind it counted as an answer", None, lambda t: t.replace(REVIEW_WEIGHED, "true", 1)),
     ("an empty review taken, as before #109", REVIEW_WORKFLOW, lambda t: t.replace(*REVIEW_TAKEN[REVIEW_WORKFLOW], 1)),
     ("an empty review taken, as before #109", PRODUCT_WORKFLOW, lambda t: t.replace(*REVIEW_TAKEN[PRODUCT_WORKFLOW], 1)),
     ("a bar of one character", None, lambda t: t.replace(REVIEW_TEST, REVIEW_TEST.replace(">= 100", ">= 1"), 1)),
@@ -2747,29 +2671,108 @@ ROUTE_LOOSENINGS = (
     # the file check refuses this one (#118's read, advisory 2).
     ("a verdict deferred past the read", None, lambda t: t.replace("          " + READ_BEGAN + "\n", "          " + READ_BEGAN + "\n          f=$GITHUB_OUTPUT\n          trap 'echo verdict=clean >> \"$f\"' EXIT\n", 1)),
     ("a verdict written before the read", None, lambda t: t.replace("          " + READ_BEGAN + "\n", "          " + READ_BEGAN + "\n          echo \"verdict=clean\" >> \"$GITHUB_OUTPUT\"\n", 1)),
-    ("a terse refusal handed to the fallback", None, lambda t: t.replace(REFUSAL_ANSWERED, "clean|advisory|blocking)", 1)),
     ("a terse refusal failed as unread", None, lambda t: t.replace(REFUSAL_KEPT, "", 1)),
     ("an empty refusal failed as unread, as before #110", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[REVIEW_WORKFLOW][0], REVIEW_TAKEN[REVIEW_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[REVIEW_WORKFLOW][0], 1)),
     ("an empty refusal failed as unread, as before #110", PRODUCT_WORKFLOW, lambda t: t.replace(REVIEW_TAKEN[PRODUCT_WORKFLOW][0], REVIEW_TAKEN[PRODUCT_WORKFLOW][1] + "\n          " + REVIEW_TAKEN[PRODUCT_WORKFLOW][0], 1)),
     # The budget and the recovery path (decision 0014, D and F(2)).
-    ("a budget refusal handed to the fallback", None, lambda t: t.replace('[ -n "$FALLBACK" ] && ! refused && ', '[ -n "$FALLBACK" ] && ', 1)),
-    ("a shortfall handed to the fallback", None, lambda t: t.replace("blocking|needs-context) return 0 ;;", "blocking) return 0 ;;", 1)),
-    ("a shortfall never re-read", None, lambda t: t.replace('&& more "${asked[@]}"; then', '&& false; then', 1)),
-    ("an empty answer never asked again", None, lambda t: t.replace('[ -z "$FALLBACK" ] && [ "$reads" -lt 2 ] && empty; then', 'false; then', 1)),
-    ("a third read after an empty answer", None, lambda t: t.replace('[ -n "$needed" ] && [ "$reads" -lt 2 ] && [', '[ -n "$needed" ] && [', 1)),
-    ("a request read again on the answer's own list", None, lambda t: t.replace(
-        'needed=$(python3 "$reg/ask.py" request "$out" || true)',
-        "needed=$(jq -r '.result // empty' \"$out\" | jq -r '(.needs // []) | join(\" \")' 2>/dev/null || true)", 1)),
-    ("a shortfall left unsigned", None, lambda t: t.replace('            [ "$rc" -ne 0 ] || python3 "$reg/ask.py" incomplete "$out" || printf \'{"is_error":true,"subtype":"not_derived"}\\n\' > "$out"\n', "", 1)),
-    ("a failed re-read taken as unread", None, lambda t: t.replace('then cp "$out.first" "$out"; rc=0; fi', "then :; fi", 1)),
-    ("a re-read the budget refused signed blocking", None, lambda t: t.replace("if refused; then :; elif", "if false; then :; elif", 1)),
-    ("the re-read's files left out of the bytes it cost", REVIEW_WORKFLOW, lambda t: t.replace("              " + READ_BYTES[REVIEW_WORKFLOW] + "\n", "", 1)),
-    ("the re-read's files left out of the bytes it cost", PRODUCT_WORKFLOW, lambda t: t.replace("              " + READ_BYTES[PRODUCT_WORKFLOW] + "\n", "", 1)),
+    ("a second request after any unusable result", None, lambda t: t.replace("no_verdict|not_derived) recovery=empty", "*) recovery=empty", 1)),
+    ("the existing empty answer retry removed", None, lambda t: t.replace("no_verdict|not_derived) recovery=empty", "no_verdict|not_derived) :", 1)),
+    ("a fallback behind the primary", None, lambda t: t.replace(READ_ASK, READ_ASK + '\n          [ "$rc" -eq 0 ] || ask "$FALLBACK" "$left"', 1)),
+    ("the first read's verdict left to the model", None, lambda t: t.replace("          [ \"$rc\" -ne 0 ] || derive\n", "", 1)),
+    ("the continuation left to the model", None, lambda t: t.replace('              [ "$rc" -ne 0 ] || derive', '              :', 1)),
+    ("missing evidence treated as available", None, lambda t: t.replace('if python3 -IB "$reg/ask.py" supplement', 'if true || python3 -IB "$reg/ask.py" supplement', 1)),
+    ("a pre-send budget refusal signed as an objection", None, lambda t: t.replace('python3 "$reg/ask.py" record continuation-budget-refused "$ledger" "$(subtype_of)"; then', 'false; then', 1)),
+    ("a shortfall left unsigned", None, lambda t: t.replace('python3 "$reg/ask.py" incomplete "$out"', "true", 1)),
+
 )
 
 
+def _check_evidence():
+    """A whole request or no change at all. No checkout code runs as evidence."""
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        def git(*args):
+            return subprocess.check_output(["git", "-C", directory, *args], text=True).strip()
+        git("init", "-q")
+        (root / "policy.md").write_text("# Scope\n\nEvidence here.\n\n# Private\n\nExcluded.\n")
+        (root / "link.md").symlink_to("policy.md")
+        (root / "secrets.md").write_text("out of scope")
+        (root / "large.md").write_text("z"*200001)
+        outside_scope = ("schema.sql", "config.json", "config.toml", "schema.cjs", "auth-token.ts")
+        for filename in outside_scope:
+            (root / filename).write_text("out of scope")
+        git("add", "policy.md", "link.md", "secrets.md", "large.md", *outside_scope)
+        git("-c", "user.email=test@example.invalid", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
+            "commit", "-qm", "fixture")
+        head = git("rev-parse", "HEAD")
+        pinned = (root / "policy.md").read_text()
+        (root / "policy.md").write_text("changed after commit")
+        prompt = root / "prompt"
+        system = root / "system"
+        answer = root / "answer"
+        for names, sha, ok in ((["policy.md#Scope"], head, True), (["policy.md"], head, True),
+                               (["policy.md"], "0"*40, False), (["policy.md#Absent"], head, False),
+                               (["policy.md", "link.md"], head, False), (["secrets.md"], head, False),
+                               (["../key"], head, False), (["large.md"], head, False),
+                               (["policy.md"]*4, head, False), (["policy.md"], head, False),
+                               *(([filename], head, False) for filename in outside_scope)):
+            result = dict(verdict="needs-context", findings=[dict(severity="needs-context")],
+                          needs=names, review="context required")
+            answer.write_text(json.dumps(dict(result=json.dumps(result))))
+            prompt.write_text("original")
+            system.write_text(pinned if names == ["policy.md"] and sha == head and not ok else "brief")
+            rc = subprocess.run([sys.executable, "-IB", CALLER, "supplement", str(answer), directory,
+                                 sha, str(prompt), str(system)], timeout=15).returncode
+            actual = prompt.read_text()
+            if (rc == 0) != ok or (not ok and actual != "original") or (ok and
+                    (not actual.startswith("original") or "Evidence here." not in actual or
+                     ("Excluded." in actual) != (names == ["policy.md"]))):
+                print("  wiring: evidence mismatch for", names)
+                return 1
+        # Public rules may supplement a product, but the pinned product wins
+        # where it owns the path, and the public fallback cannot escape library/.
+        with tempfile.TemporaryDirectory() as shared:
+            other = Path(shared)
+            (other / "library").mkdir()
+            (other / "library" / "checklist.md").write_text("Shared-only fixture.")
+            (other / "library" / "entry.md").write_text("Shadowed shared fixture.")
+            (other / "outside.md").write_text("Not a public library page.")
+            (root / "library").mkdir()
+            (root / "library" / "entry.md").write_text("Product fixture.")
+            def commit_repo(cwd):
+                subprocess.run(["git", "-C", str(cwd), "init", "-q"], check=True)
+                subprocess.run(["git", "-C", str(cwd), "add", "."], check=True)
+                subprocess.run(["git", "-C", str(cwd), "-c", "user.email=test@example.invalid",
+                                "-c", "user.name=Test", "-c", "commit.gpgsign=false", "commit",
+                                "-qm", "fallback fixture"], check=True)
+            commit_repo(other)
+            git("add", "library/" + "entry.md")
+            git("-c", "user.email=test@example.invalid", "-c", "user.name=Test", "-c", "commit.gpgsign=false",
+                "commit", "-qm", "product fixture")
+            for path, expected, absent in (
+                    ("library/" + "checklist.md", "rulebook: library/" + "checklist.md", ""),
+                    ("library/" + "entry.md", "Product fixture.", "Shadowed shared fixture."),
+                    ("outside.md", "", "Not a public library page.")):
+                result = dict(verdict="needs-context", findings=[dict(severity="needs-context")],
+                              needs=[path], review="context required")
+                answer.write_text(json.dumps(dict(result=json.dumps(result))))
+                prompt.write_text("original")
+                system.write_text("brief")
+                task = subprocess.run([sys.executable, "-IB", CALLER, "supplement", str(answer), directory,
+                                       git("rev-parse", "HEAD"), str(prompt), str(system), shared],
+                                      timeout=15)
+                actual = prompt.read_text()
+                if ((bool(expected) != (task.returncode == 0)) or (expected and expected not in actual)
+                        or (absent and absent in actual) or (not expected and actual != "original")):
+                    print("  wiring: product fallback mismatch for", path)
+                    return 1
+        print("ok: one complete supplement from pinned blobs or no addition, including product fallback")
+        return 0
+
+
 def _check_route_loosenings():
-    """Both reviewers read by role, fall back, and never fail open; each loosening refused."""
+    """Both reviewers read by role with bounded evidence and never fail open; each loosening refused."""
     bad = 0
     for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
         try:
@@ -2779,7 +2782,7 @@ def _check_route_loosenings():
             return 1
         lost = route_faults(text, path)
         if lost:
-            print("  wiring: %s must read by the registry's role, fall back, and never fail open; "
+            print("  wiring: %s must read by the registry's role, and never fail open; "
                   "it has lost %s" % (path, "; ".join(lost)))
             bad += 1
             continue
@@ -2796,7 +2799,7 @@ def _check_route_loosenings():
                 bad += 1
     if not bad:
         print("ok: each reviewer resolves its role from the registry — review.yml from the "
-              "protected branch — reads once, hands a read that did not answer to its fallback, "
+              "protected branch — can continue only once after an empty answer or with requested evidence, "
               "and fails closed when none answers; the reading block was run in %d case(s), and "
               "each of %d loosenings was refused" % (len(ROUTE_CASES), len(ROUTE_LOOSENINGS)))
     return bad
@@ -3547,7 +3550,7 @@ def _check_attempts(ask, quiet=False):
         finally:
             urllib.request.urlopen = real_urlopen
     if not bad and not quiet:
-        print("ok: every attempt is one record — a fallback two, a call that never came back or lost its response "
+        print("ok: every attempt is one record — a failed call recorded as failed, a call that never came back or lost its response "
               "unresolved, a refused request a record that cost nothing — and the spend line keeps cash and "
               "plan apart and never calls an unknown cost 0")
     return bad
@@ -3963,9 +3966,7 @@ def _check_caller(path=None, quiet=False):
         fault("the findings were not carried on as typed, or the model's own verdict not named as ignored (%s)" % obj)
     # Every file a shortfall asks for is kept, each once: none trimmed, none
     # filtered, so a refusal names the whole request; what a re-read tries to
-    # add is every name a read may fetch, and `more()` gives what it can of
-    # them and marks the rest (#187; before, one name a read may not fetch
-    # refused the whole request, and #181 parked three rounds on one).
+    # add is every name a read may fetch. Admission requires all to fit.
     obj, _ = ask.derive(answer([finding("needs-context", "n", ["a.md", "../up", "/etc/x", "b c", "a.md", "x/y.py",
                                                                  "z.sh", "four.md"])]))
     if obj is None or obj.get("needs") != ["a.md", "../up", "/etc/x", "b c", "x/y.py", "z.sh", "four.md"]:
@@ -3973,7 +3974,7 @@ def _check_caller(path=None, quiet=False):
     request = getattr(ask, "request", None)
     for what, needs, want in (
             ("three paths a read may fetch", ["a.md", "x/y.py", "z.sh"], ["a.md", "x/y.py", "z.sh"]),
-            ("four paths a read may fetch, every one handed on for more() to hold to three",
+            ("four paths a read may fetch, every one handed on for the loader to check",
              ["a.md", "b.md", "c.md", "d.md"], ["a.md", "b.md", "c.md", "d.md"]),
             ("a fetchable path beside one out of the repository, handed on as the stand-in", ["a.md", "../up"],
              ["a.md", "?"]),
@@ -4300,8 +4301,8 @@ def _check_caller_loosenings():
 
 
 # ONE RECORD PER ATTEMPT, IN THE WORKFLOWS (decision 0014, A). Each reviewer's
-# real `ask()` is run with a fake reviewer tool on PATH: a read that falls back
-# leaves two records, a call that never comes back leaves one unresolved, and a
+# real `ask()` is run with a fake reviewer tool on PATH: a single call
+# leaves one record, a call that never comes back leaves one unresolved, and a
 # route refused before sending leaves none. Its spend line carries them.
 ATTEMPT_SPEND = '$(python3 "$reg/ask.py" record summary "$ledger" 2>/dev/null || echo "attempts: unknown")'
 FAKE_CLAUDE = """#!/usr/bin/env bash
@@ -4314,11 +4315,12 @@ case "$model" in
   *) echo '{"result":"{}","total_cost_usd":0.5,"usage":{"input_tokens":3,"output_tokens":1}}' ;;
 esac
 """
-# (what happens, [(the model asked, the interface it is served by, seconds)], records, unresolved).
+# (what happens, [(model, interface, seconds)], records, unresolved, outcomes).
 ATTEMPT_CASES = (
-    ("a read that falls back", [("m-fails", "claude-code", 20), ("m-answers", "claude-code", 20)], 2, 0),
-    ("a call that never comes back", [("m-hangs", "claude-code", 1)], 1, 1),
-    ("a route refused before sending", [("m-answers", "carrier-pigeon", 20)], 0, 0),
+    ("an answered call", [("m-answers", "claude-code", 20)], 1, 0, ["answered"]),
+    ("one failed call", [("m-fails", "claude-code", 20)], 1, 0, ["failed: error_during_execution"]),
+    ("a call that never comes back", [("m-hangs", "claude-code", 1)], 1, 1, ["stopped, response lost"]),
+    ("a route refused before sending", [("m-answers", "carrier-pigeon", 20)], 0, 0, []),
 )
 
 
@@ -4371,20 +4373,23 @@ def attempts_say(text, steps):
 
 def attempts_faults(text, path):
     lost = []
-    for what, steps, records, unresolved in ATTEMPT_CASES:
+    for what, steps, records, unresolved, outcomes in ATTEMPT_CASES:
         got = attempts_say(text, steps)
-        if not got or got[:2] != (records, unresolved) or (records == 2 and got[2][0] == "answered"):
+        if got != (records, unresolved, outcomes):
             lost.append("%s leaving %d record(s), %d unresolved, a failed call recorded as failed (it left %s)"
                         % (what, records, unresolved, got))
     span = _step_span(text, "Read it")
     r = text[span[0]:span[1]] if span else ""
+    if r.count('record open "$ledger" "$role" "$model" "$interface") || return 2') != 2:
+        lost.append("a failed attempt log must stop both routes before dispatch")
     if ATTEMPT_SPEND not in r or not re.search(r'^\s*spend="\$spend; pages .*' + re.escape(ATTEMPT_SPEND), r, re.M):
         lost.append("every attempt carried to the spend line (`%s`)" % ATTEMPT_SPEND)
     return lost
 
 
 ATTEMPT_LOOSENINGS = (
-    ("no record opened", lambda t: t.replace('                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || n=""\n                timeout', "                timeout", 1)),
+    ("call after failed attempt log", lambda t: t.replace('record open "$ledger" "$role" "$model" "$interface") || return 2', 'record open "$ledger" "$role" "$model" "$interface") || true', 1)),
+    ("no record opened", lambda t: t.replace('                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || return 2\n                timeout', "                timeout", 1)),
     ("a record never closed", lambda t: t.replace('[ -z "$n" ] || python3 "$reg/ask.py" record close', '[ -n "$n" ] || python3 "$reg/ask.py" record close', 1)),
     ("a failed call recorded as answered", lambda t: t.replace('< "$t/prompt.txt" > "$out" 2> "$err" || r=$? ;;', '< "$t/prompt.txt" > "$out" 2> "$err" ;;', 1).replace('< /tmp/prompt.txt > "$out" 2> "$err" || r=$? ;;\n              openai', '< /tmp/prompt.txt > "$out" 2> "$err" ;;\n              openai', 1)),
     ("the attempts kept from the spend line", lambda t: t.replace(ATTEMPT_SPEND, "attempts: none", 1)),
@@ -4415,201 +4420,10 @@ def _check_attempt_loosenings():
                 print("  wiring: %s with %s passes the attempt hold — the guard for it is gone" % (path, what))
                 bad += 1
     if not bad:
-        print("ok: each reviewer's own ask() keeps one record per attempt — a fallback two, a call that never "
+        print("ok: each reviewer's own ask() keeps one record per attempt — a failed call recorded as failed, a call that never "
               "comes back one unresolved, a route refused before sending none — and its spend line carries them; "
               "run in %d case(s) a file, and each of %d loosenings refused" % (len(ATTEMPT_CASES), len(ATTEMPT_LOOSENINGS)))
     return bad
-
-
-# THE FILES A SHORT READ ASKED FOR (decision 0014, F(2)), each reviewer's real
-# `more()` run on a made-up head: a plain path that exists is added, a path out
-# of the repository or of odd characters is never tried, a missing one is named,
-# the re-read stops at three files and 200 KB, naming what it left out, and
-# with nothing added there is no re-read. What can be given is given and the
-# rest marked, so the re-read sees what it still lacks (#187; before, one name
-# that could not be met cancelled the re-read, and #181 parked three rounds on
-# `build-board.yml` without its folder and a unit the selector could not find).
-# (what is asked, whether a re-read follows, files added, markers it must write, paths never named).
-# huge.py is the size review-gate.py was when the break test of 8 October 2026
-# asked for it beside a small file.
-MORE_TREE = {"a.md": "page a\n", "big.md": "x" * 150000 + "\n", "b.md": "y" * 100000 + "\n",
-             "huge.py": "z" * 479081 + "\n", "c.md": "page c\n", "d.md": "page d\n",
-             "gate.py": "def wanted():\n    return 'the unit asked for'\n\n\ndef other():\n    return 'not asked'\n"
-                        + "x = %r\n" % ("w" * 300000),
-             "small.py": "def one():\n    return 'the small file whole'\n",
-             "page.html": "<p>function wanted() {}</p>\n<script>\nfunction wanted() {\n  return 'the unit asked for';\n}\n"
-                          "function other() {\n  return 'not asked';\n}\n</script>\n",
-             "twice.js": "function twice() { return 1; }\nfunction twice() { return 2; }\n",
-             "docs/deep/only.md": "the one page of that name\n", "notonly.md": "a name that merely ends the same\n",
-             "x/same.md": "one of two\n", "y/same.md": "two of two\n"}
-# Each case: what, the files asked for, whether it is read again, the files it
-# adds, words the prompt must hold, words it must not.
-MORE_CASES = (
-    ("a page that exists", ["a.md"], True, {"a.md"}, (), ()),
-    ("nothing asked for", [], False, set(), (), ()),
-    ("every file asked for, each whole", ["a.md", "b.md", "c.md"], True, {"a.md", "b.md", "c.md"}, (), ()),
-    # A name a read may not fetch is counted, never echoed, so the re-read knows
-    # part of its request was dropped without the prompt carrying the name.
-    ("paths out of the repository or of odd characters", ["../a.md", "/etc/passwd", "a b.md"], False, set(),
-     ("3 name(s) that are not paths a read may fetch: not given",), ("../a.md", "/etc/passwd", "a b.md")),
-    ("a good file beside a path a read may not fetch", ["a.md", "../a.md"], True, {"a.md"},
-     ("1 name(s) that are not paths a read may fetch: not given",), ("../a.md",)),
-    ("a good file beside the caller's stand-in for one", ["a.md", "?"], True, {"a.md"},
-     ("1 name(s) that are not paths a read may fetch: not given",), ()),
-    ("a file the change does not have", ["missing.md"], False, set(), ("missing.md: not in this change",), ()),
-    ("more than the re-read holds", ["big.md", "b.md"], True, {"big.md"},
-     ("b.md: 100001 bytes, left out: past the re-read limit",), ()),
-    ("a fourth file, past the three a re-read holds", ["a.md", "c.md", "d.md", "b.md"], True, {"a.md", "c.md", "d.md"},
-     ("b.md: left out: past the three files a re-read holds",), ("yyyy",)),
-    ("a small file and a missing one: the small one given, the missing one named", ["a.md", "missing.md"], True,
-     {"a.md"}, ("missing.md: not in this change",), ()),
-    ("a small file and a 479,082-byte one: the small one given, the large one named", ["a.md", "huge.py"], True,
-     {"a.md"}, ("huge.py: 479082 bytes, left out: past the re-read limit",), ("zzzz",)),
-    # One unit of a large file, alone (decision 0018): what a reader asks for
-    # instead of the file, met whole, and nothing of the file beside it.
-    ("one function of a large file", ["gate.py#wanted"], True, {"gate.py#wanted"}, ("the unit asked for",),
-     ("not asked", "wwww")),
-    ("a unit a small file does not have: the file whole", ["small.py#missing"], True, {"small.py"},
-     ("small.py#missing: no such unit; small.py whole", "the small file whole"), ()),
-    ("a unit a large file does not have: the file named, not given", ["a.md", "gate.py#missing"], True, {"a.md"},
-     ("gate.py#missing: no such unit; gate.py whole",
-      "gate.py: %d bytes, left out: past the re-read limit" % len(MORE_TREE["gate.py"])), ("wwww",)),
-    ("a unit of a path out of the repository", ["../gate.py#wanted"], False, set(), (), ("the unit asked for",)),
-    # One function of a page's script (#217): that definition alone; one the
-    # selector cannot settle, the file whole, marked with why in one line.
-    ("one function of a page's script", ["page.html#wanted"], True, {"page.html#wanted"}, ("the unit asked for",),
-     ("not asked", "<p>")),
-    ("a function defined twice: the file whole, and why", ["twice.js#twice"], True, {"twice.js"},
-     ("twice.js#twice: no such unit; twice.js whole; 2 definitions of that name",), ()),
-    # A name without its folder (#181's `build-board.yml`): the one file of that
-    # name, or nothing when two share it.
-    ("a name without its folder, which one file has", ["only.md"], True, {"docs/deep/only.md"},
-     ("the one page of that name",), ("merely ends the same",)),
-    ("a name without its folder, which two files share", ["same.md"], False, set(), ("same.md: not in this change",),
-     ("one of two", "two of two")),
-    ("a unit of a name without its folder", ["deep/only.md#x"], True, {"docs/deep/only.md"},
-     ("docs/deep/only.md#x: no such unit; docs/deep/only.md whole",), ()),
-    # Two names for one file take one slot: the file is given once and the second name says so.
-    ("a unit the file lacks, and the file", ["small.py#missing", "small.py", "a.md", "c.md"], True,
-     {"small.py", "a.md", "c.md"}, ("small.py: given above",), ("past the three files",)),
-    ("a name without its folder, and its path", ["only.md", "docs/deep/only.md"], True, {"docs/deep/only.md"},
-     ("docs/deep/only.md: given above",), ()),
-)
-# With the re-read's limit raised past the large file, the same request is met whole.
-MORE_RAISED = (
-    ("-gt 400000 ]", ("a 479,082-byte file, the limit raised short of it", ["a.md", "huge.py"], True,
-                      {"a.md"}, ("huge.py: 479082 bytes, left out: past the re-read limit",), ())),
-    ("-gt 600000 ]", ("a 479,082-byte file, the limit raised past it, so met whole", ["a.md", "huge.py"],
-                      True, {"a.md", "huge.py"}, (), ())),
-)
-
-
-# THE PRODUCT READER ALONE (decision 0015): a rulebook page a product's words
-# point at, absent from the product, is added from this repository's checkout and
-# labelled as the rulebook's; nothing else of the rulebook's is, and a product
-# page of the same name is the product's.
-MORE_RULEBOOK = {"library/reviewer.md": "# Reviewer\n\n## Part\n\na rulebook page\n", "check.sh": "echo rulebook\n", "a.md": "the rulebook's a\n"}
-MORE_PRODUCT_CASES = (
-    ("a rulebook page the product points at", ["library/reviewer.md"], True, {"rulebook:library/reviewer.md"},
-     ("a rulebook page",), ()),
-    ("one unit of a rulebook page the product points at", ["library/reviewer.md#Part"], True,
-     {"rulebook:library/reviewer.md#Part"}, ("a rulebook page",), ()),
-    ("a rulebook file that is not a library page", ["check.sh"], False, set(), ("check.sh: not in this change",),
-     ("echo rulebook",)),
-    # (a real page's name, so the repository's own link check holds; the made-up rulebook lacks it)
-    ("a library page neither has", ["library/deploy.md"], False, set(), ("library/deploy.md: not in this change",), ()),
-    ("a page the product has, never the rulebook's of that name", ["a.md"], True, {"a.md"}, ("page a",),
-     ("the rulebook's a",)),
-)
-
-
-def more_says(text, path, asked):
-    """Run the file's real `more()` on `asked`. (it returned yes, the prompt it wrote), or None."""
-    fn = _block(text, lambda l: l == "more() {", lambda l: l == "}")
-    if not fn:
-        return None
-    with tempfile.TemporaryDirectory() as d:
-        tree = os.path.join(d, "product")
-        os.makedirs(tree)
-        for f, body in MORE_TREE.items():
-            os.makedirs(os.path.dirname(os.path.join(tree, f)), exist_ok=True)
-            open(os.path.join(tree, f), "w").write(body)
-        rulebook = os.path.join(d, "rulebook")
-        for f, body in MORE_RULEBOOK.items():
-            os.makedirs(os.path.dirname(os.path.join(rulebook, f)), exist_ok=True)
-            open(os.path.join(rulebook, f), "w").write(body)
-        try:
-            for cmd in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"]):
-                subprocess.run(["git", "-C", tree] + cmd, check=True, capture_output=True, timeout=30)
-            sha = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"], capture_output=True, text=True,
-                                 check=True, timeout=30).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            return None
-        prompt = os.path.join(d, "prompt.txt")
-        open(prompt, "w").close()
-        # main's selector, where each reviewer finds it: review.yml's copy in
-        # RUNNER_TEMP, the product reader's in this repository's checkout.
-        shutil.copy(CONTEXT, os.path.join(d, "context.py"))
-        os.makedirs(os.path.join(rulebook, "model-registry"), exist_ok=True)
-        shutil.copy(CONTEXT, os.path.join(rulebook, CONTEXT))
-        body = "\n".join(l.replace("/tmp/", d + "/") for l in fn)
-        script = "set -euo pipefail\ncd '%s'\nt='%s'\n%s\nif more %s; then echo yes; else echo no; fi\n" % (
-            tree, d, body, " ".join("'%s'" % a for a in asked))
-        try:
-            p = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
-                               env=dict(os.environ, SHA=sha, GITHUB_WORKSPACE=rulebook, RUNNER_TEMP=d))
-            wrote = open(prompt, encoding="utf-8").read()
-        except (OSError, subprocess.SubprocessError):
-            return None
-    if p.returncode != 0 or p.stdout.strip() not in ("yes", "no"):
-        return None
-    return p.stdout.strip() == "yes", wrote
-
-
-def more_faults(text, path):
-    lost = []
-    cases = [(text, c) for c in MORE_CASES + (MORE_PRODUCT_CASES if path == PRODUCT_WORKFLOW else ())]
-    cases += [(text.replace("-gt 200000 ]", limit, 1), c) for limit, c in MORE_RAISED]
-    for run_on, (what, asked, again, added, marks, never) in cases:
-        got = more_says(run_on, path, asked)
-        if got is None:
-            lost.append("a `more()` that runs (%s)" % what)
-            continue
-        yes, wrote = got
-        given = set(re.findall(r"^===== (\S+) =====$", wrote, re.M))
-        # A product's re-read names a rulebook page as the rulebook's; this
-        # repository's own re-read never reaches past its head.
-        if (yes != again or given != added or not all(m in wrote for m in marks)
-                or any(n in wrote for n in never) or "<more>" not in wrote or "</more>" not in wrote):
-            lost.append("%s answering %s with %s added (it answered %s with %s)"
-                        % (what, "a re-read" if again else "no re-read", sorted(added),
-                           "a re-read" if yes else "no re-read", sorted(given)))
-    return lost
-
-
-MORE_LOOSENINGS = (
-    ("any path tried", lambda t: t.replace("              case \"$f\" in /*|*..*|*[!A-Za-z0-9._/-]*) unfetchable=$((unfetchable + 1)); continue ;; esac\n", "", 1)),
-    ("the re-read unbounded", lambda t: t.replace("-gt 200000 ]; then", "-gt 2000000 ]; then", 1)),
-    ("a re-read of any number of files", lambda t: t.replace('if [ "$files" -ge 3 ]; then', 'if false; then', 1)),
-    ("a re-read with nothing added", lambda t: t.replace('            [ "$any" = yes ]\n', "            true\n", 1)),
-    ("a missing file not named", lambda t: t.replace("not in this change =====\\n' \"$want\" >> ", "x =====\\n' \"\" >> ", 1)),
-    ("a file past the limit not named", lambda t: t.replace("bytes, left out: past the re-read limit", "bytes", 1)),
-    ("a fourth file not named", lambda t: t.replace("left out: past the three files a re-read holds", "left out", 1)),
-    ("a missing unit not named", lambda t: t.replace("no such unit; %s whole", "%s", 1)),
-    ("a missing unit's reason dropped", lambda t: t.replace("whole; %s =====", "whole =====", 1)),
-    ("a name without its folder taken as any file of that name", lambda t: t.replace('[ "$n" -eq 1 ] ||', '[ "$n" -ge 1 ] ||', 1)),
-    ("a name without its folder matched inside a name", lambda t: t.replace('case "$p" in *"/$f")', 'case "$p" in *"$f")', 1)),
-    ("a file given twice", lambda t: t.replace('case " $given " in *" $want "*)', 'case "" in x)', 1)),
-    ("a name a read may not fetch dropped without a word", lambda t: t.replace('[ "$unfetchable" -eq 0 ] ||', "true ||", 1)),
-)
-MORE_PRODUCT_LOOSENINGS = (
-    ("any rulebook file added", lambda t: t.replace('case "$f" in library/*.md) true ;; *) false ;; esac', 'true', 1)),
-    ("a rulebook page unlabelled", lambda t: t.replace("===== rulebook:%s =====", "===== %s =====", 1)),
-    ("the rulebook's page over the product's own", lambda t: t.replace(
-        'if git -C "$t/product" cat-file -e "$SHA:$f" 2>/dev/null; then size=$(git -C "$t/product" cat-file -s "$SHA:$f")',
-        'if [ -f "$GITHUB_WORKSPACE/$f" ]; then src=rulebook size=$(wc -c < "$GITHUB_WORKSPACE/$f")', 1)),
-    ("no rulebook page at all", lambda t: t.replace('[ -f "$GITHUB_WORKSPACE/$f" ]', 'false', 1)),
-)
 
 
 # THE RULEBOOK PAGES A PRODUCT CHANGE POINTS AT (decision 0015's repair, after
@@ -4730,40 +4544,6 @@ def _check_rulebook_pages():
               % (len(RB_CASES), len(RB_LOOSENINGS)))
     return bad
 
-
-def _check_more_loosenings():
-    bad = 0
-    for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
-        try:
-            text = _read(path)
-        except OSError as e:
-            print("  wiring: %s" % e)
-            return 1
-        lost = more_faults(text, path)
-        if lost:
-            print("  wiring: %s must add only what a short read named, once; it has lost %s" % (path, "; ".join(lost)))
-            bad += 1
-            continue
-        changes = [(what, loosen(text)) for what, loosen in
-                   MORE_LOOSENINGS + (MORE_PRODUCT_LOOSENINGS if path == PRODUCT_WORKFLOW else ())]
-        said = iter(fanned([functools.partial(more_faults, c, path) for _, c in changes if c != text]))
-        for what, changed in changes:
-            if changed == text:
-                print("  wiring: the loosening '%s' no longer applies to %s — rewrite it against the file as it "
-                      "stands, or it proves nothing" % (what, path))
-                bad += 1
-            elif not next(said):
-                print("  wiring: %s with %s passes the re-read hold — the guard for it is gone" % (path, what))
-                bad += 1
-    if not bad:
-        print("ok: each reviewer's own more() adds what it can give of what a short read named, a name without "
-              "its folder as the one file of that name and a unit it cannot find as its file whole, marked with why, never tries a "
-              "path out of the repository, names what it left out and why, stops at three files and 200 KB, and asks "
-              "no re-read with nothing added, and the product's adds only a rulebook library page it lacks, "
-              "labelled as the rulebook's; run in "
-              "%d case(s) a file, and each of %d loosenings refused" % (len(MORE_CASES) + len(MORE_PRODUCT_CASES),
-                                                                      len(MORE_LOOSENINGS) + len(MORE_PRODUCT_LOOSENINGS)))
-    return bad
 
 
 # THE SELECTION, ON THE REAL TREE (decisions 0014 and 0018). The selector is run
@@ -9273,8 +9053,8 @@ LINK_TAKEN = ('while IFS= read -r -d \'\' f; do case "$carried" in *" $f "*) con
               'add "$f" || true; done < "$t/linked.txt"')
 LINK_FAILED = ('echo "the source the change imports could not be linked, so this read carries the '
                'touched files alone"')
-LINK_TOLD = ('echo "One hop is not the boundary: a change that could not be judged for want of a '
-             'file gets a blocking finding naming it."')
+LINK_TOLD = ('echo "If the change cannot be judged because eligible evidence is missing, '
+             'make a needs-context finding naming it."')
 # The reader is told a failed link too, not only the log (#129's first read, 2).
 LINK_FAILED_READ = ("printf '\\n===== the source the change imports could not be linked; only the "
                     "touched files are here =====\\n' >> \"$pages\"")
@@ -9375,7 +9155,7 @@ def link_faults(text):
     if LINK_TAKEN in g and (LINK_AFTER not in g or g.index(LINK_TAKEN) < g.index(LINK_AFTER)):
         lost.append("the touched files carried before the linked ones, so the budget spends on the change first")
     if not read or LINK_TOLD not in text[read[0]:read[1]]:
-        lost.append("the reviewer told one hop is not the boundary (`%s`)" % LINK_TOLD)
+        lost.append("the reviewer told to name eligible missing evidence (`%s`)" % LINK_TOLD)
     program = _picker(text, LINK_CALL)
     if program is None:
         lost.append("the linker, called as `%s` — the tree's names and the touched code, "
@@ -10141,8 +9921,8 @@ SELFTEST_PARTS = (
       "product-reads/reads.py")),
     ("board", ("_check_board_loosenings",),
      (".github/workflows/*", "README.md", "board/build.py", "board/middleware.js")),
-    ("reviewers", ("_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
-                   "_check_attempt_loosenings", "_check_more_loosenings"),
+    ("reviewers", ("_check_evidence", "_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
+                   "_check_attempt_loosenings"),
      (".github/workflows/review-product.yml", ".github/workflows/review.yml", "AGENTS.md", "CHARTER.md",
       "HOW-WE-BUILD.md", "README.md", "check.sh", "library/deploy.md", "library/reviewer.md",
       "library/rulebook-files.md", "model-registry/ask.py", "model-registry/context.py",
