@@ -2297,7 +2297,7 @@ CLASS_LOOSENINGS = (
     ("every change read as words", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1].replace('"$class"', "words"), 1)),
     ("a file left out unnamed", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_SELECT[1], REVIEW_SELECT[1] + "\n          sed -i '/left out/d' /tmp/pages.txt", 1)),
     ("the reviewer not told", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "."', 1)),
-    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace("only a complete request can continue once.", "say so.", 1)),
+    ("a thin read let pass clean", REVIEW_WORKFLOW, lambda t: t.replace(REVIEW_TOLD[1], 'echo "Clear even if evidence is missing."', 1)),
     ("the class kept from the read", REVIEW_WORKFLOW, lambda t: t.replace("          " + REVIEW_TOLD[2] + "\n", "", 1)),
     # The six classes (#86): each arm taken out, reordered, or blinded to case.
     ("the gate read as ordinary", None, _without_arm(RISK_GATE)),
@@ -2799,7 +2799,7 @@ def _check_route_loosenings():
                 bad += 1
     if not bad:
         print("ok: each reviewer resolves its role from the registry — review.yml from the "
-              "protected branch — can continue only once with requested evidence, "
+              "protected branch — can continue only once after an empty answer or with requested evidence, "
               "and fails closed when none answers; the reading block was run in %d case(s), and "
               "each of %d loosenings was refused" % (len(ROUTE_CASES), len(ROUTE_LOOSENINGS)))
     return bad

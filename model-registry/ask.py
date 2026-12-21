@@ -390,7 +390,7 @@ PROBES = {
 }
 
 
-# One substantive review plus at most one evidence continuation, both charged.
+# One review plus at most one recovery call for blank or missing evidence; account for both.
 RUN_ATTEMPTS = 2
 # Tokens a request's framing adds beyond its bytes: a token is at least a byte.
 FRAMING_TOKENS = 1000
