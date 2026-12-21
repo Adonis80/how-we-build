@@ -244,6 +244,15 @@
       ]
     }
   },
+  "review_revision": 1,
+  "approved_reviewers": {
+    "reviewer-main": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "reviewer-risky": [
+      "claude-opus-5-5"
+    ]
+  },
   "roles": {
     "reviewer-main": {
       "model": "z-ai/glm-5.3-flash",

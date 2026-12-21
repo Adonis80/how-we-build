@@ -4,7 +4,7 @@ For ordinary sessions start at [How we build](HOW-WE-BUILD.md). This brief is fo
 
 Changes go through protected pull requests. An addition needs charter §13 or the Chairman's direction. A deletion or wording correction needs neither. The proposer cannot clear an addition or dismiss a blocker. Advisory findings remain visible without holding the gate. Disputed blockers stay closed pending the Chairman. This repository uses open PRs in readiness, priority and age order.
 
-Only the juku-reviewer App's check on the exact commit counts. Keep its key in the main-only reviewer environment and prove exclusion at the door. The registry alone assigns risk roles. A missing role leaves the change unread. No fallback. The check runs the candidate's own gate. For a change to check.sh, review-gate.py or workflows, examine the diff and the required warning independently of that result.
+Only an independent signed verdict on the exact commit under the current protected assignment counts. The author cannot select the signer or approve their own change. Keep its key in the main-only reviewer environment and prove exclusion at the door. The registry alone assigns risk roles. A missing role leaves the change unread. No fallback. The check runs the candidate's own gate. For a change to check.sh, review-gate.py or workflows, examine the diff and the required warning independently of that result.
 
 ## Review guidelines
 

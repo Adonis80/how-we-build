@@ -754,13 +754,19 @@ jobs:
           fi
           # The spend line goes on every verdict, read or not (decision 0008).
           [ -z "${SPEND:-}" ] || printf '\n---\nSpend: %s\n' "$SPEND" >> /tmp/verdict.md
+          # Bind any clearance to the exact registry used by this read.
+          binding="no-clearance"
+          if [ "$conclusion" = success ]; then
+            binding=$(git hash-object --stdin < "$RUNNER_TEMP/registry/registry.json")
+            [[ "$binding" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          fi
           echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
           # A check run summary is capped at 65535 characters; the whole review
           # goes in the comment below.
           head -c 60000 /tmp/verdict.md > /tmp/short.md
-          jq -n --arg name "juku-reviewer" --arg sha "$SHA" --arg c "$conclusion" \
+          jq -n --arg name "juku-reviewer" --arg sha "$SHA" --arg c "$conclusion" --arg binding "$binding" \
                 --arg t "$title" --rawfile s /tmp/short.md \
-             '{name:$name, head_sha:$sha, status:"completed", conclusion:$c,
+             '{name:$name, head_sha:$sha, status:"completed", conclusion:$c, external_id:$binding,
                output:{title:$t, summary:$s}}' > /tmp/checkrun.json
           curl -sS -X POST \
             -H "Authorization: Bearer $TOKEN" \
@@ -788,11 +794,12 @@ jobs:
           # pull request). Only an empty answer is asked again, five times at
           # most; one that names anything else is checked as it stands.
           want=$(printf '%s\t%s\t%s\t%s' "$REVIEWER_APP_ID" "juku-reviewer" "$SHA" "$conclusion")
+          want="$want"$(printf '\t%s' "$binding")
           for try in 1 2 3 4 5; do
             back=$(curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$GITHUB_REPOSITORY/check-runs/$id" \
-              | jq -r '[(.app.id|tostring), .name, .head_sha, .conclusion] | @tsv')
-            [ "$back" = "$(printf 'null\t\t\t')" ] || break
+              | jq -r '[(.app.id|tostring), .name, .head_sha, .conclusion, (.external_id // "")] | @tsv')
+            [ "$back" = "$(printf 'null\t\t\t\t')" ] || break
             sleep 3
           done
           if [ "$back" != "$want" ]; then

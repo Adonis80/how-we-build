@@ -2865,15 +2865,22 @@ def _check_registry(path=REGISTRY, quiet=False):
                 ((prov.get("extra") or {}).get("provider") or {}).get("data_collection") != "deny":
             fault("provider %s does not ask for providers who promise not to store or train on it, so a product's private code could be "
                   "stored or trained on by whoever serves it" % name)
-    # One edit, one file: the ordinary role moved to another model in a copy of
-    # the registry, and nothing else, is what the resolver then answers.
-    # Another model a caller can reach: a chat app's model is never a reviewer's
-    # (decision 0015), so the switch is to one with a provider.
-    other = next((m for m in sorted(reg.get("models") or {}) if ORDINARY_ROLE in got
-                  and m != got[ORDINARY_ROLE]["model"] and (reg["models"][m] or {}).get("provider")), None)
-    if ORDINARY_ROLE in got and other:
-        moved = json.loads(json.dumps(reg))
-        moved["roles"][ORDINARY_ROLE]["model"] = other
+    # No second live model is approved by this test. Exercise an isolated
+    # equivalent profile through the same proposal and launcher used in service.
+    if ORDINARY_ROLE in got:
+        approved = json.loads(json.dumps(reg))
+        old = got[ORDINARY_ROLE]["model"]
+        other = "offline-alternate"
+        approved["models"][other] = dict(approved["models"][old], name="Offline alternate")
+        approved["approved_reviewers"][ORDINARY_ROLE].append(other)
+        moved = resolve.switch(approved, ORDINARY_ROLE, other, str(approved["review_revision"]), [old])
+        for proposed, why in ((reg, "unapproved"), (approved, "self-review")):
+            try:
+                resolve.switch(proposed, ORDINARY_ROLE, other, str(proposed["review_revision"]),
+                               [old if proposed is reg else other])
+            except resolve.Unresolved:
+                continue
+            fault("accepted " + why)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "registry.json")
             with open(path, "w", encoding="utf-8") as f:
@@ -2913,7 +2920,8 @@ def _role_slot_faults(resolve, reg):
         try:
             kind = resolve.resolve(reg, name)["kind"]
         except resolve.Unresolved:
-            continue  # resolve.check has said why
+            # A more specific assignment refusal must not hide a seat in a callable slot.
+            kind = roles[name].get("kind", "callable")
         want = "conversation" if name in CONVERSATION_ROLES else "callable"
         if kind != want:
             faults.append("%s is a %s role; %s (decision 0015)" % (
@@ -9310,14 +9318,18 @@ def _check_main():
     its container. These live here, and run on every push.
 
     It asserts WHAT MAIN ASKED GITHUB FOR as well as what it concluded. The fake
-    raises on any endpoint but the two, so the day somebody reinstates the
+    checks the two PR endpoints and the protected assignment, so the day somebody reinstates the
     reviews or comments fetch — the routes retired with Codex — this goes red
     rather than quietly reading prose again.
     """
     head = "090e429a31cd5f0b2e4d7a1c9b8e6f4d2a1c3b5e"
     ok, findings = _run("success", sha=head), _run("failure", sha=head)
+    ok["external_id"] = "a" * 40
     # files, check runs, exit code, must appear in the output, what it is
     cases = [
+        ([{"filename": "README.md"}], [dict(ok, external_id="b" * 40)], 1, "stale", "old configuration"),
+        ([{"filename": "README.md"}], [dict(ok, external_id=None)], 1, "missing", "no assignment proof"),
+        ([{"filename": "README.md"}], [findings, ok], 1, "blocking finding", "a switch never erases a blocker"),
         ([{"filename": "review-gate.py"}], [ok], 0, "note:",
          "a change to the gate itself, read clean, opens — the deadlock his ruling created"),
         ([{"filename": ".github/workflows/check.yml"}], [ok], 0, "note:",
@@ -9415,7 +9427,7 @@ def _check_main():
         # The changed files and the head's check runs, and on a machinery change
         # main's commits and their canaries; never anything else.
         need = {"/repos/o/r/commits/%s/check-runs" % head, "/repos/o/r/pulls/7/files"}
-        allowed = need | ({"/repos/o/r/commits"} | {"/repos/o/r/commits/%s/check-runs" % m[0] for m in main_commits}
+        allowed = need | {REGISTRY_PATH} | ({"/repos/o/r/commits"} | {"/repos/o/r/commits/%s/check-runs" % m[0] for m in main_commits}
                           if machine else set())
         # Each commit's first parent is the next listed, unless the case names its parents.
         parents = {m[0]: m[2] if len(m) > 2 else [n[0] for n in main_commits[i + 1:i + 2]]
@@ -9424,6 +9436,11 @@ def _check_main():
 
         def fake(req, *a, **k):
             parts = urllib.parse.urlsplit(req.full_url)
+            if parts.path == REGISTRY_PATH:
+                assert req.full_url == "https://api.github.com" + REGISTRY_PATH + "?ref=main"
+                assert not req.has_header("Authorization")
+                asked.append(parts.path)
+                return io.BytesIO(json.dumps({"sha": "a" * 40}).encode())
             asked.append(parts.path)
             # Page two onwards is empty, or _pages() would paginate for ever.
             first = urllib.parse.parse_qs(parts.query).get("page", ["1"])[0] == "1"
@@ -9507,7 +9524,7 @@ def _check_main():
             bad += 1
     if not bad:
         print("ok: main() was run against a GitHub answering from a dictionary in %d case(s) — "
-              "it asked for the changed files and the check runs, and on a machinery change main's "
+              "it checked files, runs, the assignment on success, and on a machinery change main's "
               "newest canary, and nothing else; a change to the gate itself opens on the one "
               "reviewer's clean read, no machinery change opens while that canary is red, and none that "
               "changes what runs opens without its upgrade-log line; each of %d "
@@ -10051,6 +10068,30 @@ def _selftest_plan_main(env):
     return 0
 
 
+REGISTRY_PATH = "/repos/Adonis80/how-we-build/contents/model-registry/registry.json"
+
+
+def current_assignment(runs, head, repo, num):
+    """An extra condition on success only. Never filter away an earlier refusal."""
+    url = "https://api.github.com" + REGISTRY_PATH + "?ref=main"
+    # Public metadata only. No product token or PR-controlled URL crosses repositories.
+    with urllib.request.urlopen(urllib.request.Request(url), timeout=12) as response:
+        blob = json.load(response).get("sha")
+    if not isinstance(blob, str) or not re.fullmatch("[0-9a-f]{40}", blob):
+        return False
+    approvals = [r.get("external_id") for r in runs if check_run_verdict(r, head) == CLEAN]
+    # The incumbent cannot stamp the new field. Only its existing exact
+    # signature on the transition PR can bootstrap this protocol, while
+    # both the protected registry and main still match the frozen baseline.
+    if (repo == "Adonis80/how-we-build" and num == "456"
+            and blob == "52e3e657a496f832ed236f3156e6b91d3d124a3c"
+            and approvals and all(v in (None, "") for v in approvals)):
+        url = "https://api.github.com/repos/Adonis80/how-we-build/commits/main"
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=12) as response:
+            return json.load(response).get("sha") == "0edc0e15da1a51cde740bff106224d2024ab5c43"
+    return blob in approvals
+
+
 def main(argv):
     if len(argv) in (2, 3) and argv[1] == "--selftest":
         try:
@@ -10121,6 +10162,13 @@ def main(argv):
               "request, in this pull request" % UPGRADE_LOG)
         return 1
     if answer == CLEAN:
+        try:
+            current = current_assignment(runs, head, repo, num)
+        except (OSError, ValueError, AttributeError, TypeError):
+            current = False
+        if not current:
+            print("reason: missing, stale or unverified reviewer assignment")
+            return 1
         print("ok: %s has read %s and left nothing on it" % (REVIEWERS[who]["name"], head))
         return 0
     print("reason: " + reason(answer, who, head))
