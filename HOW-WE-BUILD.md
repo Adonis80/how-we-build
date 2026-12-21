@@ -12,6 +12,8 @@ On either stack read this page whole, then the README index. In a product follow
 
 **Asking the Chairman.** Gather only reserved decisions. Show the picture or working journey, the consequence, link, taps, reply and what continues meanwhile. Give plain conclusions and actions. Never delegate technical work. If a platform refuses an act, record it and its release condition without retrying or routing around it. Use an authorised stack with hands for ordinary work. Only a file refused to every session even with his permission may go to him as one reviewed, batched whole-file edit. Close replies with “continue to build here” or “ready to start fresh session” naming the successor or where to resume and what to type. End a final handover with ARCHIVE.
 
+**Choose by capability.** Keep roles, required evidence and safety constraints fixed. Use the approved configuration in model-registry/registry.json at the verified policy revision. For a missing tool, find an approved route with the same role, capability, independence, data boundary and billing authority. Check actual availability, permissions, remaining capacity and window before transfer. Record the reason, old and new route and evidence in the same work record. Release the old claim and revalidate the same card, revision, pause and limits. No capability or allowance is inherited from a more privileged session. A refusal, unresolved call or missing signer cannot be routed around. Hold only the affected operation when no compatible route exists.
+
 ## Build
 
 Build selects one outcome for a real user. A screen, queue heading or shell command is insufficient. In the rulebook select the top ready pull request. Other products retain their README and carry-list selection of ready work from main.
@@ -49,6 +51,12 @@ Separate the review job from the work allowance. Reserve both possible calls per
 A failed draft leaves the good release intact. For a live fault assess impact immediately. Isolate the path or restore a proven compatible release. Never roll back customer records. If neither is safe, block the unsafe action and escalate promptly. Containment leaves the defect open until the original case, applicable replay and normal release gates pass.
 
 **Owned repair.** A second block ends the run. At any stop preserve the draft and record owner, impact, reproducer, evidence, failing and last good revisions, containment, charges, remaining allowance and a concrete return condition against the same ID. At the next authorised selection require evidence the condition is met and a revised plan within remaining limits. Exhaustion requires a new authorised allocation. No third round by renaming or reopening. Hold the affected work and all dependants. Release the claim before an independently commissioned, unaffected outcome with verified capacity proceeds. Never auto-select it. Track open defects, time to restore service, time to verified repair and cost per accepted outcome separately.
+
+## Routine purge
+
+At handover, acceptance or retirement, remove stale drafts and generated clutter from active reading lists. Keep decision history discoverable by exact revision. Preserve originals, specifications, research, accepted artefacts, open defects, review and cost records, security evidence and anything under a retention or legal hold. Customer records stay outside this process.
+
+For each candidate within this work ID record path, revision or digest, owner, reason, retention deadline and recovery source. Check tracked and untracked dependencies, active PRs and claims, links, build and test inputs, release and rollback consumers. Age alone proves nothing. Keep unknown or referenced items. Dry-run an explicit allowlist, never a tree-wide pattern. For verified reproducible output only, recheck unchanged identity and scope before reversible quarantine outside startup. Keep a manifest with time, actor, disposition and restore location. Verify entry, links, rebuild and restore before closing. Restore on failure. Permanent destruction, rewriting history and customer-data purges are outside this authority.
 
 ## Context and handover
 

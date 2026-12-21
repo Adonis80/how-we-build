@@ -154,9 +154,42 @@ def _conversation(reg, role, entry, model_id, model):
     })
 
 
+def session_routes(reg, adapter, capability, available):
+    """Ordered intersection only. Neither a model caller nor a grant of access."""
+    profiles = reg.get("session_adapters")
+    expected = {"claude": {"workshop", "direction", "implementation", "mechanical", "lookup", "challenge"},
+                "openai": {"workshop", "challenge"}}
+    if type(profiles) is not dict or set(profiles) != set(expected):
+        raise Unresolved("unknown session adapter")
+    for key, required in expected.items():
+        profile = profiles[key]
+        if type(profile) is not dict or set(profile) != required:
+            raise Unresolved("missing or unknown session capability")
+        seen = set()
+        for role, routes in profile.items():
+            if (type(routes) is not list or not routes or
+                    any(type(r) is not str or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 .-]{0,63}", r)
+                        or r.strip() != r for r in routes) or len(routes) != len(set(routes))):
+                raise Unresolved("invalid session route")
+            if key == "claude" and role == "challenge":
+                if not set(routes) <= set(profile["implementation"]):
+                    raise Unresolved("unbound challenge")
+                continue
+            if seen.intersection(routes):
+                raise Unresolved("ambiguous session route")
+            seen.update(routes)
+    if adapter not in profiles or capability not in expected[adapter] or type(available) not in (set, list, tuple):
+        raise Unresolved("unsupported session capability")
+    return [r for r in profiles[adapter][capability] if r in available]
+
+
 def check(reg):
     """Every fault in the registry, as sentences. Empty is clean."""
     faults = []
+    try:
+        session_routes(reg, "claude", "workshop", [])
+    except Unresolved as exc:
+        faults.append(str(exc))
     for key in ("version", "reviewed"):
         if not reg.get(key):
             faults.append("no %s" % key)

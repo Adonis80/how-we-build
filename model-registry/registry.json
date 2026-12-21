@@ -207,6 +207,43 @@
       "source": "https://openrouter.ai/compare/deepseek/deepseek-v4.1-flash/moonshotai/kimi-k3 by web search on 25 September 2026; efforts not checked, so none is listed; not yet called"
     }
   },
+  "session_adapters": {
+    "claude": {
+      "workshop": [
+        "cowork",
+        "code"
+      ],
+      "direction": [
+        "fable",
+        "claude-fable-5",
+        "claude-fable-5-2"
+      ],
+      "implementation": [
+        "opus",
+        "claude-opus-5-5"
+      ],
+      "mechanical": [
+        "sonnet",
+        "claude-sonnet-5-5"
+      ],
+      "lookup": [
+        "haiku"
+      ],
+      "challenge": [
+        "opus",
+        "claude-opus-5-5"
+      ]
+    },
+    "openai": {
+      "workshop": [
+        "codex-cloud",
+        "codex-local"
+      ],
+      "challenge": [
+        "Astra Plus"
+      ]
+    }
+  },
   "roles": {
     "reviewer-main": {
       "model": "z-ai/glm-5.3-flash",
