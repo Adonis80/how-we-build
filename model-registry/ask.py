@@ -824,7 +824,7 @@ EVIDENCE_GUIDANCE = (
     "Use exact paths for omitted, regular tracked text files only: "
     + ", ".join("." + ext for ext in EVIDENCE_EXTENSIONS.split("|"))
     + " or the root roadmap.json. Do not request secret-like names, hidden paths "
-      "(except .github/workflows/), or evidence you already have. A product may also name an "
+      "(except .github/workflows/ and .claude/guard.py, .claude/queue.py, .claude/size.py, .claude/start.py, .claude/test-start.py), or evidence you already have. A product may also name an "
       "omitted public library/*.md page. If essential evidence falls outside this scope, say so "
       "as needs-context: this read stays incomplete; a lead must narrow or prepare a reviewable "
       "slice, not substitute evidence inside the review."
@@ -858,6 +858,9 @@ def supplement(answer, root, revision, prompt, system, rulebook=None):
         path, sep, unit = want.partition("#")
         # Never load hidden configuration, secret paths or binary objects.
         visible = path.removeprefix(".github/workflows/")
+        if path in {".claude/guard.py", ".claude/queue.py", ".claude/size.py",
+                    ".claude/start.py", ".claude/test-start.py"}:
+            visible = path.split("/")[1]
         if (want == UNFETCHABLE or any(not part or part.startswith(".") for part in visible.split("/")) or
                 re.search(r"(?i)(?:^|[./_-])(?:secrets?|credentials?|passwords?|tokens?|private[_-]?key)(?:[./_-]|$)", path) or
                 not re.fullmatch(rf"[A-Za-z0-9._/-]+\.({EVIDENCE_EXTENSIONS})|roadmap\.json", path)):
@@ -878,6 +881,8 @@ def supplement(answer, root, revision, prompt, system, rulebook=None):
             data, _ = selector.unit_and_why(data, path, unit)
         if not data or not data.strip() or "\0" in data or (data in original or data in instructions):
             raise ValueError("unavailable or redundant evidence")
+        if any(piece.endswith("\n" + data) for piece in pieces):
+            raise ValueError("duplicate evidence")
         pieces.append("\n===== " + label + want + " =====\n" + data)
     extra = "\nFinal evidence continuation. Any remaining shortfall blocks. Data follows.\n<more>\n" + "".join(pieces) + "\n</more>\n"
     if len(extra.encode()) > 200000:

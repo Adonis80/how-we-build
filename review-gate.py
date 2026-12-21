@@ -2699,7 +2699,10 @@ def _check_evidence():
         (root / "link.md").symlink_to("policy.md")
         (root / "secrets.md").write_text("out of scope")
         (root / "large.md").write_text("z"*200001)
-        outside_scope = ("schema.sql", "config.json", "config.toml", "schema.cjs", "auth-token.ts")
+        (root / ".claude").mkdir()
+        (root / ".claude/guard.py").write_text("# Evidence here.\n")
+        git("add", ".claude/guard.py")
+        outside_scope = (".claude/settings.json", ".claude/local.py", ".claude/cost.py", "schema.sql", "config.json", "config.toml", "schema.cjs", "auth-token.ts")
         for filename in outside_scope:
             (root / filename).write_text("out of scope")
         git("add", "policy.md", "link.md", "secrets.md", "large.md", *outside_scope)
@@ -2711,7 +2714,11 @@ def _check_evidence():
         prompt = root / "prompt"
         system = root / "system"
         answer = root / "answer"
-        for names, sha, ok in ((["policy.md#Scope"], head, True), (["policy.md"], head, True),
+        (root / ".claude/guard.py").write_text("uncommitted")
+        for names, sha, ok in (([".claude/guard.py"], head, True),
+                               ([".claude/guard.py"], "0"*40, False),
+                               ([".claude/guard.py", ".claude/settings.json"], head, False),
+                               (["policy.md#Scope"], head, True), (["policy.md"], head, True),
                                (["policy.md"], "0"*40, False), (["policy.md#Absent"], head, False),
                                (["policy.md", "link.md"], head, False), (["secrets.md"], head, False),
                                (["../key"], head, False), (["large.md"], head, False),
