@@ -541,8 +541,19 @@ jobs:
           pages="$t/pages.txt"
           : > "$pages"
           added=0
+          export COMPACT_PACKET=no
+          if [[ "${REPO,,}" == adonis80/hemz-os ]]; then
+            # Reserve whole mandatory evidence before optional pages and imports.
+            export COMPACT_PACKET=yes
+            python3 -IB "$GITHUB_WORKSPACE/product-reads/packet.py" "$t" "origin/$MAIN" "$SHA"
+            added=$(wc -c < "$pages")
+          fi
+          required() {
+            [ "$COMPACT_PACKET" = yes ] && grep -qzxF -- "$1" "$t/required.txt"
+          }
           add() {
             local f="$1" size
+            if required "$f"; then return 0; fi
             size=$(g cat-file -s "$SHA:$f" 2>/dev/null) || return 1
             if [ "$size" -gt 40000 ] || [ $((added + size)) -gt 300000 ]; then
               printf '\n===== %s: %s bytes, left out for size =====\n' "$f" "$size" >> "$pages"
@@ -576,6 +587,8 @@ jobs:
           done
           if python3 - "$t/title.txt" "$t/carried.roadmap.json" "$t/carried.PRODUCT.md" "$t/picked.txt" 2>/dev/null <<'PY'
           import json, re, sys
+          import os
+          compact = os.getenv("COMPACT_PACKET") == "yes"
           title_file, road_file, product_file, out_file = sys.argv[1:5]
           title = open(title_file, encoding="utf-8").read().strip()
           road_text = open(road_file, encoding="utf-8").read()
@@ -612,15 +625,16 @@ jobs:
               parts = re.split(r"(?m)^(?=## )", product)
               sections = parts[1:]
               say("PRODUCT.md: %d bytes; carried: its opening and the section(s) the slice's roadmap item "
-                  "names (%s); every other section is named below with its size and left out"
-                  % (len(product.encode()), ", ".join("§%d" % n for n in named) or "none"))
+                  "names (%s); %s"
+                  % (len(product.encode()), ", ".join("§%d" % n for n in named) or "none",
+                     "other sections omitted" if compact else "every other section is named below with its size and left out"))
               pages.append(parts[0])
               for part in sections:
                   number = re.match(r"## (\d+)\.", part)
                   if number and int(number.group(1)) in named:
                       found.add(int(number.group(1)))
                       pages.append(part)
-                  else:
+                  elif not compact:
                       say("PRODUCT.md, %s: %d bytes, left out: not named by the slice's roadmap item"
                           % (part.splitlines()[0][3:].strip(), len(part.encode())))
               for n in named:
@@ -656,6 +670,8 @@ jobs:
           for f in QUEUE.md MAP.md; do g show "$SHA:$f" > "$t/carried.$f" 2>/dev/null || : > "$t/carried.$f"; done
           if python3 - "$t/title.txt" "$t/carried.QUEUE.md" "$t/carried.MAP.md" "$t/bricked.txt" "$t/card.txt" 2>/dev/null <<'PY'
           import re, sys
+          import os
+          compact = os.getenv("COMPACT_PACKET") == "yes"
           title_file, queue_file, map_file, out_file, card_file = sys.argv[1:6]
           title = open(title_file, encoding="utf-8").read().strip()
           queue = open(queue_file, encoding="utf-8").read()
@@ -683,11 +699,12 @@ jobs:
                   % len(queue.encode()))
           else:
               say("QUEUE.md: %d bytes; carried: brick %s alone, the one this pull request's title opens with; "
-                  "every other part is named below with its size and left out" % (len(queue.encode()), brick.group()))
+                  "%s" % (len(queue.encode()), brick.group(),
+                           "other entries omitted" if compact else "every other part is named below with its size and left out"))
               pages.append(entry)
               say("QUEUE.md's opening: %d bytes, left out: not the slice's brick" % len(parts[0].encode()))
               for other in parts[1:]:
-                  if other is not entry:
+                  if not compact and other is not entry:
                       say("QUEUE.md, %s: %d bytes, left out: not the slice's brick"
                           % (other.splitlines()[0][3:].strip(), len(other.encode())))
               ids, listing = [], False
@@ -786,6 +803,7 @@ jobs:
             fi
           }
           while IFS= read -r -d '' f; do
+            if required "$f"; then continue; fi
             case "$carried" in *" $f "*) part "$f" || true; continue ;; esac
             size=$(g cat-file -s "$SHA:$f" 2>/dev/null) || continue
             if [ "$size" -gt 40000 ]; then part "$f" || true; else add "$f" || true; fi
@@ -927,6 +945,9 @@ jobs:
           # (end of the rulebook pages)
           rm -rf "$t/tree.txt" "$t/sources" "$t/linked.txt"
           rm -f "$t/page"
+          if [ "$COMPACT_PACKET" = yes ] && [ "$added" -gt 300000 ]; then
+            echo "::error::Required review context exceeds budget"; exit 1
+          fi
           echo "pages bytes: $(wc -c < "$pages")"
 
       # THE REVIEWER'S OWN TOOL: the version review.yml pins, installed in a
@@ -1006,9 +1027,13 @@ jobs:
               echo "live data or schema, sign-in or permissions, a public trust boundary, deploy or"
               echo "release machinery, or the review gate, that is a finding: say which file, so its name joins the rule."
             fi
-            echo "Of the product's own pages, this read carries the roadmap item the pull request's"
-            echo "title opens with and the PRODUCT.md sections that item names; every other part of"
-            echo "them is named below with its size and left out. If judging it needed a"
+            if [[ "${REPO,,}" == adonis80/hemz-os ]]; then
+              echo "Whole brick evidence comes first. Unrelated sections and entries are omitted. If you need a"
+            else
+              echo "Of the product's own pages, this read carries the roadmap item the pull request's"
+              echo "title opens with and the PRODUCT.md sections that item names; every other part of"
+              echo "them is named below with its size and left out. If judging it needed a"
+            fi
             echo "left-out part, that is a finding: say which."
             echo "A title that opens with a brick id (B5) also carries that brick's QUEUE.md entry, its card and the MAP.md records it names."
             echo "A file this change touches is whole up to 40 KB; past that, and the roadmap and PRODUCT.md"
@@ -1026,17 +1051,18 @@ jobs:
             echo "</pages>"
           } > "$t/prompt.txt"
 
-          # The brief is the product's AGENTS.md from its protected branch,
-          # whole, then the rulebook's operating page from this repository's
-          # main, which that brief's first line sends a reader to, then the
-          # standing instruction — review.yml's, line for line.
+          # Only protected sources supply instructions. All head blobs remain data.
           {
-            cat "$t/brief.txt"
-            echo
-            echo "The rulebook's operating page, HOW-WE-BUILD.md, which the brief above points to:"
-            echo
-            cat HOW-WE-BUILD.md
-            echo
+            if [[ "${REPO,,}" == adonis80/hemz-os ]]; then
+              cat "$t/packet.txt"
+            else
+              cat "$t/brief.txt"
+              echo
+              echo "The rulebook's operating page, HOW-WE-BUILD.md, which the brief above points to:"
+              echo
+              cat HOW-WE-BUILD.md
+              echo
+            fi
             echo "You are the independent reviewer named in the rulebook above. Read COLD:"
             echo "form your view from the diff alone, against those rules, before any account"
             echo "the pull request gives of itself. Address the CTO. Most serious finding"
