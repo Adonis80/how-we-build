@@ -17,8 +17,8 @@ whose "id" or "key" is it. No address is the whole file. The block ends at the f
 that is not an item.
 
 A ticket names this rulebook's pieces and, for a product's successor, one product's, the
-repository named as the README's *Products under this rulebook* spells it (`Hemz-OS:`),
-never a paused one. Decision 0015's reads, by address: the product's `AGENTS.md` whole;
+repository named as the README's *Products under this rulebook* spells it (Sample-OS below is illustrative),
+never a paused or commission-only one. Decision 0015's reads, by address: the product's `AGENTS.md` whole;
 `PRODUCT.md` and `roadmap.json` never whole, at least one passage of each, none over BIG
 tokens and half its file but a note; each of the roadmap's top-level notes it has (NOTES:
 how its order is set, money milestones), by key; and CARRIES whole, read at every product
@@ -27,10 +27,10 @@ session's start.
   Ticket:
   - how-we-build:library/session-changeover.md#The ticket
   - how-we-build:library/carries-sessions.md
-  - Hemz-OS:AGENTS.md
-  - Hemz-OS:PRODUCT.md#1
-  - Hemz-OS:roadmap.json#_what_this_is
-  - Hemz-OS:roadmap.json#P62
+  - Sample-OS:AGENTS.md
+  - Sample-OS:PRODUCT.md#1
+  - Sample-OS:roadmap.json#_what_this_is
+  - Sample-OS:roadmap.json#P62
 
   ticket.py read [--repo NAME=DIR ...] ADDRESS       print one piece
   ticket.py check [--repo NAME=DIR ...] FILE          every piece resolves, the total fits
@@ -285,6 +285,8 @@ def check(words, repos):
     entries = ticket_lines(words)
     if entries is None:
         return ["no 'Ticket:' line"], ""
+    if any(split(e)[0].casefold() == "hemz-os" for e in entries):
+        return ["HOLD: Hemz uses the merged commission, never a successor ticket"], ""
     if not entries:
         faults.append("the ticket lists nothing")
     for e in entries:
@@ -341,7 +343,7 @@ def selftest():
         open(os.path.join(prod, "AGENTS.md"), "w").write("# Agents\n\nRules.\n")
         open(os.path.join(rule, "README.md"), "w").write(
             "# Rulebook\n\n## Products under this rulebook\n\nTo read one.\n\n"
-            "- **Hemz OS** — `https://github.com/Adonis80/Hemz-OS` (private). Not paused in its words.\n"
+            "- **Sample OS** — `https://github.com/Adonis80/Sample-OS` (private). Not paused in its words.\n"
             "- **Myst** — `https://github.com/Adonis80/myst` (private; paused 28 Oct 2026, his word). Perfume.\n\n"
             "## What every product carries\n\nThe list.\n\n## Where\n\nElse.\n- **Gone** — `https://github.com/Adonis80/gone` (private).\n")
         os.makedirs(os.path.join(root, "myst"))
@@ -366,7 +368,7 @@ def selftest():
         open(os.path.join(noted, "AGENTS.md"), "w").write("# A\n")
         open(os.path.join(noted, "PRODUCT.md"), "w").write("# P\n\n## 5 Prices\n\nFive.\n")
         json.dump({"_what_this_is": "why " * 5000, "items": [{"id": "P62"}]}, open(os.path.join(noted, "roadmap.json"), "w"))
-        repos = {"how-we-build": rule, "hemz": prod, "Hemz-OS": prod, "myst": os.path.join(root, "myst"), "gone": prod}
+        repos = {"how-we-build": rule, "hemz": prod, "Sample-OS": prod, "myst": os.path.join(root, "myst"), "gone": prod}
 
         def read(entry):
             try:
@@ -401,38 +403,41 @@ def selftest():
         open(os.path.join(rule, own), "w").write("# Changeover\n\n**The ticket** (his ruling). Reads.\n")
         T = "Ticket:\n- " + OWN + "\n"
         open(os.path.join(rule, CARRIES), "w").write("# What every product carries\n\nThe list.\n")
-        P = T + "- how-we-build:" + CARRIES + "\n- Hemz-OS:AGENTS.md\n- Hemz-OS:PRODUCT.md#5\n- Hemz-OS:roadmap.json#_what_this_is\n- Hemz-OS:roadmap.json#P62\n"
+        P = T + "- how-we-build:" + CARRIES + "\n- Sample-OS:AGENTS.md\n- Sample-OS:PRODUCT.md#5\n- Sample-OS:roadmap.json#_what_this_is\n- Sample-OS:roadmap.json#P62\n"
         drop = lambda line: P.replace(line + "\n", "")
         real = products(HERE)
         good = "Ticket:\n- " + OWN + "\n- how-we-build:notes/page.md#After a wait\n- how-we-build:README.md#What every product carries\n\nRest of the words.\n- not an item of the ticket: nope.md\n"
         tickets = [
+            ("legacy Hemz work stops before reading pieces",
+             check(P.replace("Sample-OS:", "Hemz-OS:"), repos),
+             lambda r: r[0][0].startswith("HOLD:") and not r[1]),
             ("a good ticket passes", check(good, repos)[0], lambda f: f == []),
             ("no Ticket line fails", check("Words only.", repos)[0], lambda f: f != []),
             ("an empty ticket fails", check("Ticket:\n\nNothing.", repos)[0], lambda f: f != []),
             ("an unresolved piece fails", check(T + "- how-we-build:notes/page.md#Nine\n", repos)[0], lambda f: f != []),
             ("over the cap fails", check(T + "- how-we-build:big.md\n", repos)[0], lambda f: any("cap" in x for x in f)),
             ("a product ticket with decision 0015's reads passes", check(P, repos)[0], lambda f: f == []),
-            ("a product spelt otherwise than the map fails", check(T + "- hemz-os:AGENTS.md\n", repos)[0], lambda f: any("spells it 'Hemz-OS'" in x for x in f)),
+            ("a product spelt otherwise than the map fails", check(T + "- sample-os:AGENTS.md\n", repos)[0], lambda f: any("spells it 'Sample-OS'" in x for x in f)),
             ("a repository named outside the map's section fails", check(T + "- gone:AGENTS.md\n", repos)[0], lambda f: any("not a product" in x for x in f)),
             ("a paused product fails", check(T + "- myst:AGENTS.md\n", repos)[0], lambda f: any("paused" in x for x in f)),
             ("two products in one ticket fail", check(P + "- myst:AGENTS.md\n", repos)[0], lambda f: any("one product" in x for x in f)),
-            ("a product ticket without its AGENTS.md whole fails", check(drop("- Hemz-OS:AGENTS.md"), repos)[0], lambda f: any("AGENTS.md' is not on it whole" in x for x in f)),
-            ("PRODUCT.md whole fails", check(P + "- Hemz-OS:PRODUCT.md\n", repos)[0], lambda f: any("PRODUCT.md' is whole" in x for x in f)),
-            ("roadmap.json whole fails", check(P + "- Hemz-OS:roadmap.json\n", repos)[0], lambda f: any("roadmap.json' is whole" in x for x in f)),
-            ("no PRODUCT.md passage fails", check(drop("- Hemz-OS:PRODUCT.md#5"), repos)[0], lambda f: any("no 'Hemz-OS:PRODUCT.md" in x for x in f)),
-            ("a roadmap note left off fails", check(drop("- Hemz-OS:roadmap.json#_what_this_is"), repos)[0], lambda f: any("#_what_this_is'" in x for x in f)),
-            ("PRODUCT.md by its title, whole in all but name, fails", check(P + "- Hemz-OS:PRODUCT.md#Product\n", repos)[0], lambda f: any("more than half" in x for x in f)),
-            ("roadmap.json's whole queue by its key fails", check(P + "- Hemz-OS:roadmap.json#items\n", repos)[0], lambda f: any("#items' is more than half" in x for x in f)),
-            ("a small file's note over half of it passes", check(P, {**repos, "Hemz-OS": small})[0], lambda f: f == []),
-            ("a product's library paper fails", check(P + "- Hemz-OS:hemz-library/paper.md\n", repos)[0], lambda f: any("library is never loaded" in x for x in f)),
-            ("no roadmap item fails", check(drop("- Hemz-OS:roadmap.json#P62"), repos)[0], lambda f: any("item the job builds" in x for x in f)),
-            ("a product not given by --repo fails", check(P, {"how-we-build": rule})[0], lambda f: any("no repository named 'Hemz-OS'" in x for x in f)),
+            ("a product ticket without its AGENTS.md whole fails", check(drop("- Sample-OS:AGENTS.md"), repos)[0], lambda f: any("AGENTS.md' is not on it whole" in x for x in f)),
+            ("PRODUCT.md whole fails", check(P + "- Sample-OS:PRODUCT.md\n", repos)[0], lambda f: any("PRODUCT.md' is whole" in x for x in f)),
+            ("roadmap.json whole fails", check(P + "- Sample-OS:roadmap.json\n", repos)[0], lambda f: any("roadmap.json' is whole" in x for x in f)),
+            ("no PRODUCT.md passage fails", check(drop("- Sample-OS:PRODUCT.md#5"), repos)[0], lambda f: any("no 'Sample-OS:PRODUCT.md" in x for x in f)),
+            ("a roadmap note left off fails", check(drop("- Sample-OS:roadmap.json#_what_this_is"), repos)[0], lambda f: any("#_what_this_is'" in x for x in f)),
+            ("PRODUCT.md by its title, whole in all but name, fails", check(P + "- Sample-OS:PRODUCT.md#Product\n", repos)[0], lambda f: any("more than half" in x for x in f)),
+            ("roadmap.json's whole queue by its key fails", check(P + "- Sample-OS:roadmap.json#items\n", repos)[0], lambda f: any("#items' is more than half" in x for x in f)),
+            ("a small file's note over half of it passes", check(P, {**repos, "Sample-OS": small})[0], lambda f: f == []),
+            ("a product's library paper fails", check(P + "- Sample-OS:hemz-library/paper.md\n", repos)[0], lambda f: any("library is never loaded" in x for x in f)),
+            ("no roadmap item fails", check(drop("- Sample-OS:roadmap.json#P62"), repos)[0], lambda f: any("item the job builds" in x for x in f)),
+            ("a product not given by --repo fails", check(P, {"how-we-build": rule})[0], lambda f: any("no repository named 'Sample-OS'" in x for x in f)),
             ("this README's map parses: at least one product, each live or paused", real, lambda r: len(r) >= 1 and all(isinstance(v, bool) for v in r.values())),
             ("a product ticket without the carries list fails", check(drop("- how-we-build:" + CARRIES), repos)[0], lambda f: any("carries-sessions" in x for x in f)),
             ("a product ticket with only part of the carries list fails",
              check(P.replace("- how-we-build:" + CARRIES + "\n", "- how-we-build:" + CARRIES + "#What every product carries\n"), repos)[0],
              lambda f: any("whole" in x for x in f)),
-            ("a required note is never refused as over half its file", check(P, {**repos, "Hemz-OS": noted})[0], lambda f: f == []),
+            ("a required note is never refused as over half its file", check(P, {**repos, "Sample-OS": noted})[0], lambda f: f == []),
             ("a ticket without The ticket fails", check("Ticket:\n- how-we-build:notes/page.md#Part two\n", repos)[0], lambda f: any("boots by" in x for x in f)),
             ("The ticket not first fails", check("Ticket:\n- how-we-build:notes/page.md#Part two\n- " + OWN + "\n", repos)[0], lambda f: any("first" in x for x in f)),
             ("The ticket resolves on this repository's own page", own_page(), lambda r: r.startswith("**The ticket**")),

@@ -1,12 +1,12 @@
-# how-we-build
+# Juku operating index
 
-The rulebook for every product Dhayan's AI studio builds: **how** we work. Each product's repository says **what** it builds. Public: no secrets, prices or customer data, so any session reads it freely.
-
-**The reading path** is the one start path, `HOW-WE-BUILD.md`'s first lines (that page whole, then this one, its index); a session whose task carries a ticket then boots as that ticket's first piece says, and, in this repository, the size hook refuses its reads off the ticket until it has resumed; a product's session holds its ticket by hand until the hook reaches a product (`library/session-changeover.md`, *The ticket*). A library page is opened only when its row below fires, and only that page; nothing is read whole to be safe (his ruling, 25 September 2026). `CHARTER.md` is the reasoning, `AGENTS.md` is the reviewer's brief, and `juku-library/` is the archive of papers and frozen decision records, read like the decision issues: when a rule is about to change or its reason is in question, or when a build must read a paper from GitHub, and never loaded into a working session (`library/rulebook-files.md`).
+Start at [How we build](HOW-WE-BUILD.md). This index selects applicable material. Public repository, no customer data, prices or secrets. The charter explains decision rights. AGENTS.md briefs the protected reviewer. Old trees, decision records and papers are evidence for a specific question only. Never use them to boot or resume.
 
 ## Products under this rulebook
 
-To read one (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed. A session whose task carries a ticket reads instead only the pieces its ticket names (`library/session-changeover.md`, *The ticket*).
+For Hemz follow [Build](HOW-WE-BUILD.md#build). Read its `AGENTS.md` whole, the foundations required by its Pre-flight, the shared carry list, product purpose and cross-cutting rules, money milestones, Q1 and only the commissioned passages. Historical order, tickets and open items supply no work.
+
+For other products (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed. A session whose task carries a ticket reads instead only the pieces its ticket names (`library/session-changeover.md`, *The ticket*).
 
 - **Myst** — `https://github.com/Adonis80/myst` (private; paused 28 Oct 2026, his word). The App for Perfume Collectors: a Personal Nose that learns a person's taste, samples picked for them, and the value on collectors' shelves.
 - **Hemz OS** — `https://github.com/Adonis80/Hemz-OS` (private). The operating system for an alterations business, grown out of Alma's Alterations in Brighton.

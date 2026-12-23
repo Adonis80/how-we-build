@@ -38,7 +38,7 @@ name: Canary
 # most capable model for price and performance"). Dispatched by hand with the
 # probe `replay`, a head, the base it was read against and a model the registry
 # prices, it reads that head as review.yml would today: review.yml's own gather
-# block, prompt, brief, schema and `more()`, lifted from main's file and run on
+# block, prompt, brief and schema, lifted from main's file and run on
 # the head, through the real caller, with the reviewer roles held by that model
 # at max for this job alone. It signs nothing and holds no key but the
 # provider's: its verdict is printed, never posted, and clears no commit.
@@ -107,8 +107,8 @@ jobs:
     # THE DOOR, as review.yml's: the key is readable from main alone.
     environment: reviewer
     # Two reads of 300 s at most, one per distinct model and effort (#161's read,
-    # advisory 2), with the rest of the job on top; a replay, two reads of a
-    # whole review at most.
+    # advisory 2), with the rest of the job on top; the manual replay sends
+    # one full review at most.
     timeout-minutes: ${{ inputs.probe == 'replay' && 55 || 15 }}
     permissions:
       contents: read
@@ -133,7 +133,7 @@ jobs:
         id: read
         if: inputs.probe != 'replay'
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           REVIEW_CASH_WEEKLY: ${{ secrets.REVIEW_CASH_WEEKLY }}
           GH_TOKEN: ${{ github.token }}
@@ -187,9 +187,9 @@ jobs:
                   timeout --kill-after=30s 300s python3 "$reg/ask.py" "$reg/registry.json" "$role" "$t/system.txt" "$schema" 300 \
                   < "$t/prompt.txt" > "$out" 2> "$err" || rc=$? ;;
               claude-code)
-                # The Claude plan, through the pinned tool with every tool off, as
+                # The Console API credit, through the pinned tool with every tool off, as
                 # review.yml reads; a probe adds no limit to it.
-                [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || fail "$role is served through claude-code and the reviewer environment holds no CLAUDE_CODE_OAUTH_TOKEN"
+                [ -n "${ANTHROPIC_API_KEY:-}" ] || fail "$role is served through claude-code and the reviewer environment holds no ANTHROPIC_CONSOLE_API_KEY"
                 n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface")
                 timeout --kill-after=30s 300s claude -p --model "$model" --effort "$effort" --tools "" --restricted \
                   --strict-mcp-config --disable-slash-commands --no-session-persistence --permission-prompts none \
@@ -283,11 +283,10 @@ jobs:
           system = "\n".join(lines[next(i for i, l in enumerate(lines) if l.strip() == "cat /tmp/brief.txt") - 1:
                                    next(i for i, l in enumerate(lines) if l.strip() == "} > /tmp/system.txt") + 1])
           schema = next(l.strip() for l in lines if l.strip().startswith("schema='"))
-          more = block(read, "more() {", "}")
-          if e in gather + prompt + system + more:
+          if e in gather + prompt + system:
               raise SystemExit("review.yml's blocks carry an expression the replay cannot fill")
           open(out, "w").write("\n".join([gather, "EFFORT=max", "SHA=$HEAD_SHA", 'CLASS="$(sed -n "s/^class=//p" "$GITHUB_OUTPUT")"',
-                                          prompt, system, schema, more]) + "\n")
+                                          prompt, system, schema]) + "\n")
           PY
           inflight() {
             local ids w n=0
@@ -307,13 +306,12 @@ jobs:
             reg="$T/reg"; out="$T/resp.json"; err="$T/err.txt"; book="$T/attempts.jsonl"; : > "$book"
             role=reviewer-main; [ "$CLASS" != risky ] || role=reviewer-risky
             reads=0
-            # Both reads end within 48 minutes of the gather's end, so with a gather of a few
-            # minutes they stay inside the 55-minute job; review.yml bounds its own reads by its job's start.
+            # One diagnostic call only; leave a short or invalid response incomplete.
             deadline=$(( $(date +%s) + 48 * 60 ))
             once() {
               local n rc=0 secs
               secs=$(( deadline - $(date +%s) )); [ "$secs" -le 1500 ] || secs=1500
-              [ "$secs" -ge 60 ] || { echo "no time left for another read"; return 0; }
+              [ "$secs" -ge 60 ] || { echo "no time left for the diagnostic read"; return 0; }
               reads=$((reads + 1))
               n=$(python3 "$reg/ask.py" record open "$book" "$role" "$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" model)" openai-compatible)
               ATTEMPTS="$book" ATTEMPT="$n" INFLIGHT="$(inflight)" timeout --kill-after=30s "${secs}s" \
@@ -325,13 +323,7 @@ jobs:
             verdict() { jq -r ".result // empty" "$out" 2>/dev/null | jq -r ".verdict // empty" 2>/dev/null || true; }
             echo "replay: $HEAD_SHA against $BASE_SHA, class $CLASS, $(wc -c < /tmp/pages.txt) page bytes, read by $role"
             once
-            case "$(sub)" in no_verdict|not_derived) echo "an empty answer; reading once more"; once ;; esac
-            if [ "$(verdict)" = needs-context ] && [ "$reads" -lt 2 ]; then
-              needed=$(python3 "$reg/ask.py" request "$out" || true)
-              asked=(); [ -z "$needed" ] || mapfile -t asked <<< "$needed"
-              if [ -n "$needed" ] && more "${asked[@]}"; then echo "short of context; reading once more with: ${asked[*]}"; once; fi
-              [ "$(verdict)" != needs-context ] || python3 "$reg/ask.py" incomplete "$out" || true
-            fi
+            if [ "$(verdict)" = needs-context ]; then python3 "$reg/ask.py" incomplete "$out" || true; fi
             {
               echo "### replay of $HEAD_SHA"
               echo "verdict: $(verdict) $(sub)"

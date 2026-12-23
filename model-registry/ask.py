@@ -4,7 +4,8 @@
     ask.py REGISTRY ROLE SYSTEM_FILE SCHEMA_JSON SECONDS < prompt > answer.json
     ask.py derive ANSWER_FILE
     ask.py incomplete ANSWER_FILE
-    ask.py request ANSWER_FILE                          prints the names a re-read tries, one a line; `?` for one a read may not fetch
+    ask.py request ANSWER_FILE                          prints requested names, one a line; `?` for an unavailable name
+    ask.py supplement ANSWER ROOT HEAD PROMPT SYSTEM [RULEBOOK]
     ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
@@ -38,7 +39,7 @@ that one saying blocking over findings that do not is a clearance not taken.
 Nothing in the prose is read for meaning.
 
 It fails closed. A missing, malformed, unknown-severity or cut-off answer
-signs no clearance, and its fallback reads. A refusal is never handed to a
+signs no clearance. A refusal is never handed to a
 reader who might clear the change (#110): every blocking finding is found
 however the answer is wrapped (braces in the prose around it, a raw line break
 inside it, a wrapper object around it), the worst speaks, the refusal keeps
@@ -51,12 +52,8 @@ with nothing beside it but fences. The job's summary gets the answer's shape.
 A READ THAT NEEDS MORE SAYS SO (decision 0014, F(2)). A finding of severity
 `needs-context` names the files the read was not given. With no blocking
 finding beside it, the verdict is `needs-context`, and its `needs` keep every
-file asked for, nothing dropped. `ask.py request FILE` prints the ones a read
-may fetch; the workflow's `more()` gives what it can find of them, NEEDED at
-most, marks the rest in the prompt, and reads once more if it gave anything
-(#187: before, one name it could not meet cancelled the whole re-read, and #181
-parked three rounds on one). On a second shortfall, or a request with nothing
-fetchable, `ask.py incomplete FILE` turns the answer into a refusal,
+file asked for. Only a pure request can continue once with every unit supplied.
+`ask.py incomplete FILE` turns any remaining shortfall into a refusal,
 "incomplete read: needed X", so a clean answer never stands on a request the
 reader says was not met. A real blocking finding always speaks first.
 
@@ -68,8 +65,7 @@ its response lost, is unresolved. Cash (a provider billed per request) and plan
 (an allowance) are kept apart and never added; a cost not known is `unknown`,
 never 0. A route refused before sending opens no record.
 
-THE SPENDING CHECK (decision 0014, D). Before any cash request, the role's or
-its re-read: settled cash this week, from the provider's own key endpoint, plus
+THE SPENDING CHECK (decision 0014, D). Before any cash request: settled cash this week, from the provider's own key endpoint, plus
 what is reserved in flight, plus an estimate of this request's most, must not
 pass the weekly limit (the secret REVIEW_CASH_WEEKLY), nor the key's own
 remaining limit. Every request carries the registry's output-token cap, which
@@ -126,8 +122,8 @@ def served_is_pinned(served, pinned):
 
 
 SEVERITIES = ("blocking", "advisory", "needs-context")
-# A read that needs more is given at most this many files, once; the workflow's
-# `more()` holds the count, and names the rest as left out.
+# A read that needs more is given at most this many files, once; the protected
+# evidence loader holds the count and refuses partial delivery.
 NEEDED = 3
 # What the workflow publishes is cut here, on every path: one comment holds the
 # review, the findings beneath it and a spend line, and GitHub refuses a comment
@@ -239,7 +235,7 @@ def needed(findings):
     """Every file the needs-context findings name, each once, in order: none dropped.
 
     The list stays the request as made, so a refusal names everything the reader
-    asked for, whatever `more()` could give of it.
+    asked for, even when protected selection cannot supply it.
     """
     out = []
     for f in findings:
@@ -254,10 +250,8 @@ def request(needs):
     """(every name a re-read tries, in order, None), or (None, why) when none of them may be fetched.
 
     A name a read may not fetch is handed on as UNFETCHABLE, never as itself, so
-    the reviewer's `more()` can count it in the prompt without echoing it; the
-    rest `more()` gives what it can find of, the first NEEDED that fit, and
-    marks the others, so the re-read sees what it still lacks (#187). Only a
-    request with no fetchable name at all is refused here.
+    diagnostics never echo it. The evidence loader refuses the entire
+    request if even one name cannot be supplied in full.
     """
     fetchable = [isinstance(p, str) and bool(PATH.fullmatch(p)) for p in needs]
     if not any(fetchable):
@@ -266,7 +260,7 @@ def request(needs):
 
 
 # What `request` prints for a name a read may not fetch: a character PATH never
-# admits, so `more()` refuses it as it refuses any such name, and counts it.
+# admits, so it cannot become a filename.
 UNFETCHABLE = "?"
 
 
@@ -333,6 +327,9 @@ def derive(content, cut=False):
     # what it needed, and is read once more with it (F(2)).
     short = [f for f in findings if severity(f) == "needs-context"]
     if short:
+        if any(not isinstance(f.get("files"), list) or any(not isinstance(p, str) or not p.strip()
+                   for p in f["files"]) for f in short):
+            return None, ("malformed", "invalid evidence list")
         return {"verdict": "needs-context", "needs": needed(short), "review": _cut(str(found[0]["review"]), REVIEW_CAP),
                 "findings": shown, "omitted": omitted, "ignored": (["verdict"] if own else [])}, None
     return {"verdict": "advisory" if findings else "clean", "review": _cut(found[0]["review"], REVIEW_CAP),
@@ -393,10 +390,7 @@ PROBES = {
 }
 
 
-# THE SPENDING CHECK (decision 0014, D). A read in flight elsewhere may yet
-# send this many cash requests: the role's, and the one re-read of an answer
-# that came back short. Nothing stands behind the role since #156, so there is
-# no fallback's. review-gate.py holds it to the most today's route sends.
+# One review plus at most one recovery call for blank or missing evidence; account for both.
 RUN_ATTEMPTS = 2
 # Tokens a request's framing adds beyond its bytes: a token is at least a byte.
 FRAMING_TOKENS = 1000
@@ -598,7 +592,7 @@ def derive_file(path):
 
 
 def incomplete_file(path):
-    """A read still short of context after its one re-read: its needs-context verdict becomes a refusal.
+    """A read short of context: its needs-context verdict becomes a refusal.
 
     "incomplete read: needed X" goes first among its findings and its review, so
     the refusal says what it lacked. Any other answer file is left as it is.
@@ -663,7 +657,7 @@ def _events(ledger):
 
 
 def log_event(ledger, event):
-    """Append one event; a ledger that cannot be written never costs a read."""
+    """Report durable append success. Losing a close leaves the open attempt unresolved."""
     if not ledger:
         return
     try:
@@ -671,8 +665,9 @@ def log_event(ledger, event):
             f.write(json.dumps(dict(event, at=int(time.time()))) + "\n")
             f.flush()
             os.fsync(f.fileno())
+            return True
     except OSError:
-        pass
+        return False
 
 
 def attempts(ledger):
@@ -705,13 +700,18 @@ def _number(x):
 
 def record_open(ledger, role, model, interface):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
-    log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model, "route": interface,
-                       "billing": BILLING.get(interface, "unknown")})
+    if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
+                              "route": interface, "billing": BILLING.get(interface, "unknown")}):
+        raise OSError("attempt log unavailable")
     return n
 
 
 def record_close(ledger, attempt, rc, answer_file):
-    """Close an attempt with its outcome, from the exit and the answer file it left."""
+    """Decision 0014 A/D. Charge each attempt, including the evidence continuation.
+
+    A pre-send refusal costs zero. A timeout after dispatch stays unresolved.
+    Never assume a missing charge was zero.
+    """
     try:
         with open(answer_file, encoding="utf-8") as f:
             obj = json.load(f)
@@ -741,6 +741,22 @@ def unsent(ledger):
     """True when the job opened attempts and sent none of them: whatever it was refused, it cost nothing."""
     got = attempts(ledger)
     return bool(got) and all(a.get("closed") and not a.get("sent", True) for a in got)
+
+
+def continuation_budget_refused(ledger, subtype):
+    """Recognise the exact recorded refusal after one answered read."""
+    got = attempts(ledger)
+    if len(got) != 2:
+        return False
+    first, last = got
+    if not (first.get("closed") and first.get("settled") and first.get("sent")
+            and first.get("outcome") == "answered" and last.get("closed") and last.get("settled")):
+        return False
+    if subtype == "budget_refused":
+        return (last.get("sent") is False and last.get("cost") == 0
+                and last.get("outcome") == OUTCOMES[subtype][0])
+    return (subtype == "provider_limit" and last.get("sent") is True
+            and last.get("outcome") == OUTCOMES[subtype][0])
 
 
 def _usd(x):
@@ -803,7 +819,88 @@ def request_file(path):
     return 0
 
 
+EVIDENCE_EXTENSIONS = "md|py|sh|yml|yaml|js|mjs|ts|tsx|jsx|html|css"
+EVIDENCE_GUIDANCE = (
+    "Use exact paths for omitted, regular tracked text files only: "
+    + ", ".join("." + ext for ext in EVIDENCE_EXTENSIONS.split("|"))
+    + " or the root roadmap.json. Do not request secret-like names, hidden paths "
+      "(except .github/workflows/ and .claude/guard.py, .claude/queue.py, .claude/size.py, .claude/start.py, .claude/test-start.py), or evidence you already have. A product may also name an "
+      "omitted public library/*.md page. If essential evidence falls outside this scope, say so "
+      "as needs-context: this read stays incomplete; a lead must narrow or prepare a reviewable "
+      "slice, not substitute evidence inside the review."
+)
+
+
+def supplement(answer, root, revision, prompt, system, rulebook=None):
+    """Add only complete evidence from the exact Git tree. Never execute a head file."""
+    from pathlib import Path
+    import subprocess
+    import context as selector
+
+    obj = json.loads(Path(answer).read_bytes())
+    result = json.loads(obj["result"])
+    if (obj.get("is_error") or result["verdict"] != "needs-context" or result.get("omitted")
+            or not result["findings"] or not result["review"].strip() or result.get("ignored")
+            or any(f["severity"] != "needs-context" for f in result["findings"])
+            or not re.fullmatch("[0-9a-f]{40}", revision)):
+        raise ValueError("not a pure context request")
+    names = result["needs"]
+    original = Path(prompt).read_bytes().decode()
+    instructions = Path(system).read_bytes().decode()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", source, *args], stderr=subprocess.DEVNULL, timeout=8)
+
+    wants, why = request(names)
+    if why or not 1 <= len(wants) <= NEEDED or len(set(wants)) != len(wants):
+        raise ValueError("invalid evidence request")
+    pieces = []
+    for want in wants:
+        path, sep, unit = want.partition("#")
+        # Never load hidden configuration, secret paths or binary objects.
+        visible = path.removeprefix(".github/workflows/")
+        if path in {".claude/guard.py", ".claude/queue.py", ".claude/size.py",
+                    ".claude/start.py", ".claude/test-start.py"}:
+            visible = path.split("/")[1]
+        if (want == UNFETCHABLE or any(not part or part.startswith(".") for part in visible.split("/")) or
+                re.search(r"(?i)(?:^|[./_-])(?:secrets?|credentials?|passwords?|tokens?|private[_-]?key)(?:[./_-]|$)", path) or
+                not re.fullmatch(rf"[A-Za-z0-9._/-]+\.({EVIDENCE_EXTENSIONS})|roadmap\.json", path)):
+            raise ValueError("file outside approved scope")
+        source, ref, label = root, revision, ""
+        row = git("ls-tree", "-z", ref, "--", path)
+        # Decision 0015. A product may also request a public rulebook page.
+        if not row and rulebook and re.fullmatch(r"library/[A-Za-z0-9_-]+\.md", path):
+            source, ref, label = rulebook, "HEAD", "rulebook: "
+            row = git("ls-tree", "-z", ref, "--", path)
+        if not re.fullmatch(rb"100(?:644|755) blob [0-9a-f]{40}\t" + re.escape(path.encode()) + rb"\0", row):
+            raise ValueError("not a regular file")
+        obj = ref + ":" + path
+        if int(git("cat-file", "-s", obj)) > (2000000 if sep else 200000):
+            raise ValueError("blob too large")
+        data = git("cat-file", "blob", obj).decode("utf-8")
+        if sep:
+            data, _ = selector.unit_and_why(data, path, unit)
+        if not data or not data.strip() or "\0" in data or (data in original or data in instructions):
+            raise ValueError("unavailable or redundant evidence")
+        if any(piece.endswith("\n" + data) for piece in pieces):
+            raise ValueError("duplicate evidence")
+        pieces.append("\n===== " + label + want + " =====\n" + data)
+    extra = "\nFinal evidence continuation. Any remaining shortfall blocks. Data follows.\n<more>\n" + "".join(pieces) + "\n</more>\n"
+    if len(extra.encode()) > 200000:
+        raise ValueError("supplement too large")
+    Path(prompt).write_bytes((original + extra).encode())
+
+
 def main(argv):
+    if argv[1:] == ["evidence-guidance"]:
+        print(EVIDENCE_GUIDANCE)
+        return 0
+    if len(argv) in (7, 8) and argv[1] == "supplement":
+        try:
+            supplement(*argv[2:])
+            return 0
+        except Exception:
+            # Product names and contents never reach public logs.
+            return 1
     if len(argv) == 3 and argv[1] == "request":
         return request_file(argv[2])
     if len(argv) == 3 and argv[1] == "derive":
@@ -814,7 +911,10 @@ def main(argv):
         return 0
     if len(argv) >= 3 and argv[1] == "record":
         if argv[2] == "open" and len(argv) == 7:
-            print(record_open(*argv[3:7]))
+            try:
+                print(record_open(*argv[3:7]))
+            except OSError:
+                return 1
             return 0
         if argv[2] == "close" and len(argv) == 7:
             try:
@@ -826,6 +926,8 @@ def main(argv):
         if argv[2] == "summary" and len(argv) == 4:
             print(summary(argv[3]))
             return 0
+        if argv[2] == "continuation-budget-refused" and len(argv) == 5:
+            return 0 if continuation_budget_refused(argv[3], argv[4]) else 1
         if argv[2] == "unsent" and len(argv) == 4:
             return 0 if unsent(argv[3]) else 1
     if len(argv) != 6:

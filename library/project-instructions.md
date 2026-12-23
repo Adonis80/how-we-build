@@ -11,7 +11,7 @@ How we build: https://github.com/Adonis80/how-we-build — read HOW-WE-BUILD.md 
 GitHub is the one source of truth; nothing here is a rule.
 
 What we build: https://github.com/Adonis80/<repo> (private) — read its AGENTS.md,
-PRODUCT.md and roadmap.json live.
+then follow the product row of the shared README on main.
 ```
 
 A session that finds its product's Project holding more than the pointer first moves anything true only of that product (its fallback when attaching fails, say) to its `AGENTS.md` or `README.md` by pull request, then sets the pointer; otherwise it changes a Claude Project's text only when the pointer itself is wrong (a renamed repository, a blank, a typo), and never asks him to. **The Juku OS Project is the exception, by his choice** (4 November 2026, above, said of that Project): its text is his own and may hold more than a pointer; no session checks it against this page or rewrites it, and where it and this repository differ, this repository wins (*Which rule wins*). The Juku OS Project reads this repository and uses the README's map as the whole register, opening a product repository only for live detail; each product's Project reads its own repository and this one (his ruling, 11 September 2026). Reuse this register; never start a second map.

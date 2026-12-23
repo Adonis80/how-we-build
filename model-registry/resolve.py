@@ -3,6 +3,7 @@
 
     resolve.py REGISTRY ROLE          every field, one `key=value` a line
     resolve.py REGISTRY ROLE FIELD    that field alone
+    resolve.py REGISTRY --switch ROLE MODEL CURRENT_REVISION AUTHOR_MODEL [OTHER_AUTHOR_MODEL ...]
     resolve.py REGISTRY --check       the registry checked whole; ok, or why not
 
 Fields: role, kind, model, name, provider, interface, base_url, credential,
@@ -23,6 +24,7 @@ registry or not active, a provider or interface it does not know, an effort the
 model does not list — is an error and a non-zero exit, never a default.
 Standard library only: it runs on a bare runner, beside a secret.
 """
+import copy
 import json
 import re
 import sys
@@ -58,6 +60,51 @@ def _entry(reg, name):
     return name, roles[name]
 
 
+REVIEW_ROLES = {"reviewer-main": "max", "reviewer-risky": "high"}
+
+
+def validate_assignment(reg, role, entry, model):
+    pools = reg.get("approved_reviewers")
+    rev = reg.get("review_revision")
+    if (type(rev) is not int or rev < 1 or not isinstance(pools, dict)
+            or set(pools) != set(REVIEW_ROLES)):
+        raise Unresolved("invalid reviewer approvals or revision")
+    pool = pools[role]
+    if (not isinstance(pool, list) or not all(isinstance(x, str) and x for x in pool)
+            or len(pool) != len(set(pool)) or entry.get("model") not in pool
+            or model.get("status") != "active" or entry.get("kind", "callable") != "callable"
+            or entry.get("fallback") is not None or entry.get("effort") != REVIEW_ROLES[role]
+            or entry["effort"] not in (model.get("efforts") or [])):
+        raise Unresolved("reviewer not approved for this role and effort")
+
+
+def switch(reg, role, target, expected, authors):
+    """Generate data only. No write, admission, dispatch or signing authority."""
+    if role not in REVIEW_ROLES or str(reg.get("review_revision")) != expected:
+        raise Unresolved("unknown role or stale reviewer revision")
+    before = resolve(reg, role)
+    if target == before["model"] or target not in reg["approved_reviewers"][role]:
+        raise Unresolved("unchanged or unapproved reviewer")
+    # Picker and callable IDs may be different names for the same model.
+    identity = reg["models"][target].get("name")
+    if (not authors or not identity or any(a not in reg["models"] or
+            reg["models"][a].get("name") in (None, "", identity) for a in authors)):
+        raise Unresolved("missing, unknown or conflicting contributor")
+    proposed = copy.deepcopy(reg)
+    proposed["roles"][role]["model"] = target
+    proposed["review_revision"] += 1
+    after = resolve(proposed, role)
+    for key in ("provider", "interface", "credential", "base_url", "effort", "fallback"):
+        if before[key] != after[key]:
+            raise Unresolved("review trust or billing boundary changed")
+    old, new = (reg["models"][m] for m in (before["model"], target))
+    if old.get("price_usd_per_million") != new.get("price_usd_per_million"):
+        raise Unresolved("review price changed")
+    if check(proposed):
+        raise Unresolved("invalid registry")
+    return proposed
+
+
 def resolve(reg, name):
     """Every field of role `name`, as a dict of strings."""
     role, entry = _entry(reg, name)
@@ -71,6 +118,8 @@ def resolve(reg, name):
     model = (reg.get("models") or {}).get(model_id)
     if not isinstance(model, dict):
         raise Unresolved("%s names model %r, which the registry does not list" % (role, model_id))
+    if role in REVIEW_ROLES:
+        validate_assignment(reg, role, entry, model)
     if model.get("status") not in USABLE:
         raise Unresolved("%s names %s, whose status is %r: only %s may hold a role"
                          % (role, model_id, model.get("status"), "/".join(USABLE)))
@@ -154,9 +203,45 @@ def _conversation(reg, role, entry, model_id, model):
     })
 
 
+def session_routes(reg, adapter, capability, available):
+    """Ordered intersection only. Neither a model caller nor a grant of access."""
+    profiles = reg.get("session_adapters")
+    expected = {"claude": {"workshop", "direction", "implementation", "mechanical", "lookup", "challenge"},
+                "openai": {"workshop", "challenge"}}
+    if type(profiles) is not dict or set(profiles) != set(expected):
+        raise Unresolved("unknown session adapter")
+    for key, required in expected.items():
+        profile = profiles[key]
+        if type(profile) is not dict or set(profile) != required:
+            raise Unresolved("missing or unknown session capability")
+        seen = set()
+        for role, routes in profile.items():
+            if (type(routes) is not list or not routes or
+                    any(type(r) is not str or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 .-]{0,63}", r)
+                        or r.strip() != r for r in routes) or len(routes) != len(set(routes))):
+                raise Unresolved("invalid session route")
+            if key == "claude" and role == "challenge":
+                if not set(routes) <= set(profile["implementation"]):
+                    raise Unresolved("unbound challenge")
+                continue
+            if seen.intersection(routes):
+                raise Unresolved("ambiguous session route")
+            seen.update(routes)
+    if adapter not in profiles or capability not in expected[adapter] or type(available) not in (set, list, tuple):
+        raise Unresolved("unsupported session capability")
+    return [r for r in profiles[adapter][capability] if r in available]
+
+
 def check(reg):
     """Every fault in the registry, as sentences. Empty is clean."""
     faults = []
+    try:
+        session_routes(reg, "claude", "workshop", [])
+    except Unresolved as exc:
+        faults.append(str(exc))
+    for role in REVIEW_ROLES:
+        if role not in reg.get("roles", {}):
+            faults.append("missing required reviewer role: " + role)
     for key in ("version", "reviewed"):
         if not reg.get(key):
             faults.append("no %s" % key)
@@ -193,6 +278,25 @@ def check(reg):
 
 
 def main(argv):
+    if len(argv) >= 7 and argv[2] == "--switch":
+        try:
+            proposed = switch(load(argv[1]), argv[3], argv[4], argv[5], argv[6:])
+        except (OSError, ValueError, KeyError, TypeError, Unresolved) as exc:
+            print("switch refused: %s" % exc, file=sys.stderr)
+            return 1
+        # Emit a minimal change to the source layout. Never write the protected file.
+        with open(argv[1], encoding="utf-8") as f:
+            original = f.read()
+        role = re.escape(json.dumps(argv[3]))
+        updated = re.sub(r'("review_revision"\s*:\s*)[0-9]+',
+                         lambda m: m[1] + str(proposed["review_revision"]), original, count=1)
+        updated = re.sub('(' + role + r'\s*:\s*\{\s*"model"\s*:\s*)"[^"]+"',
+                         lambda m: m[1] + json.dumps(argv[4]), updated, count=1)
+        if json.loads(updated) != proposed:
+            print("switch refused: registry changed or unexpected layout", file=sys.stderr)
+            return 1
+        sys.stdout.write(updated)
+        return 0
     if len(argv) not in (3, 4):
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
