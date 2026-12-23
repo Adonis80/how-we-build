@@ -1,16 +1,19 @@
 {
   "about": "The one place a model is named (decision 0008, issue #103, on the 18 September consensus in juku-library/). Every other file asks for a role. How to ask, inspect and switch: library/model-registry.md. A switch is one edit to this file, reviewed like any other change to the gate, unless the pinned reviewer tool does not know the new model: then the pin moves in both reviewers too, proved first on a full-size read (#130). The reviewer roles are decision 0008's own assignment, except that no reader is the lead's own model, and since the bake-off of 9 October 2026 (his ask that day) reviewer-main is GLM 5.3 Flash at max. reviewer-risky is whichever model approved_reviewers lists for it and its role names, read at high and paid from the Console API credit, never from a subscription: his ruling of 23 December 2026, that the gate reads approved reviewer roles from this file, that no one model is a permanent dependency, and that a model is replaced here without rewriting the gate. That ruling retires decision 0019's assignment of 9 October 2026 for this role; his rulings that no reader is the lead's own model and that nothing stands behind a reviewer stand. Nothing stands behind either reviewer: when one does not answer, the commit stays unread, the Chairman is told at once, and the work is to find why the connection was lost and fix it. reviewer-main's effort is the Chairman's ruling of 28 September 2026, every read at max. The max-subagent role is what every product's max subagent file is set to, his ruling of the same day (library/max-subagent.md). The conversation roles (decision 0015) are held in a chat app, never called: kind conversation, an app and a picker label in place of a provider and a credential, and the assignment recorded apart from its proof (status assigned until that seat is read back; proved names the evidence). No caller sends one a request. The session seats, lead-session and assistant (his ruling of 18 November 2026, library/session-changeover.md, An assistant relays), are a working cloud session's model, set when the session is started: no caller calls them, and .claude/size.py reads the assistant's to refuse that session a write to a repository.",
-  "version": "2026-12-23.1",
+  "version": "2026-12-23.2",
   "reviewed": "2026-09-25",
   "decision": "https://github.com/Adonis80/how-we-build/issues/103",
   "providers": {
     "anthropic": {
       "interface": "claude-code",
       "credential": "ANTHROPIC_API_KEY",
+      "funding": "credit",
+      "funding_expires": "2026-12-30",
       "note": "Called through the Claude Code tool pinned in the reviewer workflows, with the Console API key the reviewer environment holds as the secret ANTHROPIC_CONSOLE_API_KEY and gives the tool as ANTHROPIC_API_KEY: paid from the API credit, never from a subscription token (his ruling, 23 December 2026)."
     },
     "openrouter": {
       "interface": "openai-compatible",
+      "funding": "cash",
       "base_url": "https://openrouter.ai/api/v1",
       "credential": "OPENROUTER_API_KEY",
       "effort_param": "reasoning.effort",

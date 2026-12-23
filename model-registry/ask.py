@@ -626,6 +626,23 @@ def incomplete_file(path):
 # event a line. Cash is what a provider bills per request; plan is an
 # allowance. They are never added together.
 BILLING = {"openai-compatible": "cash", "claude-code": "plan"}
+
+
+def billing_of(model, interface, registry=None):
+    """Who pays for a read by `model`: its provider's own `funding` in the registry
+    beside this file (his ruling, 23 December 2026), so a funding route is swapped
+    there and nowhere else. Only a model the registry does not list, or a registry
+    that cannot be read, is told by its interface as before."""
+    try:
+        path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
+        with open(path, encoding="utf-8") as f:
+            reg = json.load(f)
+        funding = reg["providers"][reg["models"][model]["provider"]]["funding"]
+        if funding in ("cash", "credit", "plan"):
+            return funding
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return BILLING.get(interface, "unknown")
 # What an attempt's exit or its answer's subtype says happened: (the outcome,
 # whether the request was sent, whether what it cost is settled).
 OUTCOMES = {
@@ -701,7 +718,7 @@ def _number(x):
 def record_open(ledger, role, model, interface):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
     if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
-                              "route": interface, "billing": BILLING.get(interface, "unknown")}):
+                              "route": interface, "billing": billing_of(model, interface)}):
         raise OSError("attempt log unavailable")
     return n
 
@@ -787,8 +804,11 @@ def summary(ledger):
             return "0 USD, no %s attempt" % kind
         return "%s USD" % _usd(t[0]) if not t[1] else "unknown (%s USD known, %d attempt(s) unknown)" % (_usd(t[0]), t[1])
     unresolved = sum(1 for a in attempts(ledger) if a["unresolved"])
-    return "attempts: %s; cash, all attempts: %s; plan, all attempts: %s (allowance, never added to cash); unresolved: %d" % (
-        "; ".join(rows) or "none", total("cash"), total("plan"), unresolved)
+    # A free credit is said apart, and only when a read drew on one: it is
+    # neither cash nor a plan's allowance, and is never added to either.
+    credit = "; credit, all attempts: %s (free credit, never added to cash)" % total("credit") if "credit" in totals else ""
+    return "attempts: %s; cash, all attempts: %s; plan, all attempts: %s (allowance, never added to cash)%s; unresolved: %d" % (
+        "; ".join(rows) or "none", total("cash"), total("plan"), credit, unresolved)
 
 
 def note(text):
