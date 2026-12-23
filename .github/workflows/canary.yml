@@ -133,7 +133,7 @@ jobs:
         id: read
         if: inputs.probe != 'replay'
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           REVIEW_CASH_WEEKLY: ${{ secrets.REVIEW_CASH_WEEKLY }}
           GH_TOKEN: ${{ github.token }}
@@ -187,9 +187,9 @@ jobs:
                   timeout --kill-after=30s 300s python3 "$reg/ask.py" "$reg/registry.json" "$role" "$t/system.txt" "$schema" 300 \
                   < "$t/prompt.txt" > "$out" 2> "$err" || rc=$? ;;
               claude-code)
-                # The Claude plan, through the pinned tool with every tool off, as
+                # The Console API credit, through the pinned tool with every tool off, as
                 # review.yml reads; a probe adds no limit to it.
-                [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || fail "$role is served through claude-code and the reviewer environment holds no CLAUDE_CODE_OAUTH_TOKEN"
+                [ -n "${ANTHROPIC_API_KEY:-}" ] || fail "$role is served through claude-code and the reviewer environment holds no ANTHROPIC_CONSOLE_API_KEY"
                 n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface")
                 timeout --kill-after=30s 300s claude -p --model "$model" --effort "$effort" --tools "" --restricted \
                   --strict-mcp-config --disable-slash-commands --no-session-persistence --permission-prompts none \

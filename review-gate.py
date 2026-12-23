@@ -1054,7 +1054,7 @@ def _check_wiring():
 
     # The reviewer's own tool is pinned to one version and installed in a step
     # holding no secret. Unpinned, a read ran whatever the registry published
-    # last; installed beside CLAUDE_CODE_OAUTH_TOKEN, a bad release's install
+    # last; installed beside the reviewer's key, a bad release's install
     # script ran next to the Chairman's credential. Held for EVERY secret, not
     # the one that raised it (#65's first read): the App's signing key sits two
     # steps up, and beside it an install script could sign any verdict. A step
@@ -3050,8 +3050,8 @@ def _check_conversation(quiet=False):
         system = os.path.join(d, "system.txt")
         with open(system, "w", encoding="utf-8") as f:
             f.write("s")
-        keep = {k: os.environ.get(k) for k in ("ATTEMPTS", "ATTEMPT", "OPENROUTER_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")}
-        os.environ.update(ATTEMPTS=ledger, ATTEMPT="1", OPENROUTER_API_KEY="k", CLAUDE_CODE_OAUTH_TOKEN="k")
+        keep = {k: os.environ.get(k) for k in ("ATTEMPTS", "ATTEMPT", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY")}
+        os.environ.update(ATTEMPTS=ledger, ATTEMPT="1", OPENROUTER_API_KEY="k", ANTHROPIC_API_KEY="k")
         try:
             for name in CONVERSATION_ROLES:
                 sys.stdout, sys.stdin = io.StringIO(), io.StringIO("p")
@@ -3107,7 +3107,7 @@ def _check_conversation(quiet=False):
             for iface in ("claude-code", "openai-compatible"):
                 try:
                     p = subprocess.run(["bash", "-c", script], env=dict(os.environ, IFACE=iface,
-                                       CLAUDE_CODE_OAUTH_TOKEN="k"), capture_output=True, text=True, timeout=30)
+                                       ANTHROPIC_API_KEY="k"), capture_output=True, text=True, timeout=30)
                     said = open(os.path.join(d, "out.json"), encoding="utf-8").read() \
                         if os.path.exists(os.path.join(d, "out.json")) else ""
                     ran = os.path.exists(os.path.join(d, "ran"))
@@ -4384,7 +4384,7 @@ echo '{"subtype":"no_verdict"}' > "$out"
         try:
             p = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=120,
                                env=dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""),
-                                        CLAUDE_CODE_OAUTH_TOKEN="t"))
+                                        ANTHROPIC_API_KEY="t"))
             spec = importlib.util.spec_from_file_location("ask_for_attempts", CALLER)
             ask = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(ask)
@@ -5102,7 +5102,7 @@ def canary_faults(text, review, caller):
     lost = [what for line, what in CANARY_MUST if line not in text]
     if re.search(r"^  (schedule|pull_request|issue_comment)", text, re.M):
         lost.append("no clock and no trigger a branch can start (library/reviewer-parking.md)")
-    if sorted(set(re.findall(r"secrets\.([A-Z_]+)", text))) != ["CLAUDE_CODE_OAUTH_TOKEN", "OPENROUTER_API_KEY",
+    if sorted(set(re.findall(r"secrets\.([A-Z_]+)", text))) != ["ANTHROPIC_CONSOLE_API_KEY", "OPENROUTER_API_KEY",
                                                                   "REVIEW_CASH_WEEKLY"]:
         lost.append("no secret but the two providers' credentials and the weekly limit")
     # A role read through claude-code (decision 0019) is read by review.yml's
@@ -5157,7 +5157,7 @@ CANARY_LOOSENINGS = (
     ("the tool unpinned", lambda t: t.replace("claude-code@2.1.285", "claude-code", 1)),
     ("the tool installed beside the token", lambda t: t.replace(
         "        run: npm install -g @anthropic-ai/claude-code@",
-        "        env:\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n        run: npm install -g @anthropic-ai/claude-code@", 1)),
+        "        env:\n          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}\n        run: npm install -g @anthropic-ai/claude-code@", 1)),
     ("a claude-code read with its tools on", lambda t: t.replace('--tools "" --restricted', "--restricted", 1)),
 )
 
@@ -6144,7 +6144,7 @@ PRODUCT_LOOSENINGS = (
     ("the head never checked", lambda t: t.replace(PRODUCT_HEAD[0], "true", 1)),
     ("the fetched head never checked", lambda t: t.replace(PRODUCT_HEAD[1], "true", 1)),
     ("the token's reach never asked", lambda t: t.replace(PRODUCT_REACH[0], '"https://api.github.com/user/repos"', 1)),
-    ("the install beside a secret", lambda t: t.replace("        run: npm install -g @anthropic-ai/claude-code@", "        env:\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n        run: npm install -g @anthropic-ai/claude-code@", 1)),
+    ("the install beside a secret", lambda t: t.replace("        run: npm install -g @anthropic-ai/claude-code@", "        env:\n          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}\n        run: npm install -g @anthropic-ai/claude-code@", 1)),
     ("a secret above the steps", lambda t: t.replace("    environment: reviewer\n", "    environment: reviewer\n    env:\n      KEY: ${{ secrets.REVIEWER_APP_KEY }}\n", 1)),
     ("a second, unpinned install", lambda t: t.replace("run: npm install -g @anthropic-ai/claude-code@2.1.285", "run: npm install -g @anthropic-ai/claude-code@2.1.285 && npm install -g @anthropic-ai/claude-code", 1)),
     ("a cancel-in-progress setting alone", lambda t: t.replace("    timeout-minutes: 55\n", "    timeout-minutes: 55\n    cancel-in-progress: true\n", 1)),
@@ -7704,7 +7704,7 @@ ASK_LOOSENINGS = (
     ("an input pasted", lambda t: t.replace('echo "::error::dispatch is true or false"', 'echo "${{ inputs.dispatch }}"', 1)),
     ("a credential left in the checkout", lambda t: t.replace("persist-credentials: false", "persist-credentials: true", 1)),
     ("a secret above the steps", lambda t: t.replace("    environment: reviewer\n", "    environment: reviewer\n    env:\n      KEY: ${{ secrets.REVIEWER_APP_KEY }}\n", 1)),
-    ("a third secret", lambda t: t.replace("          " + ASK_DISPATCH_ENV + "\n", "          " + ASK_DISPATCH_ENV + "\n          OTHER: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n", 1)),
+    ("a third secret", lambda t: t.replace("          " + ASK_DISPATCH_ENV + "\n", "          " + ASK_DISPATCH_ENV + "\n          OTHER: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}\n", 1)),
     ("the program run before the grant is checked", lambda t: t.replace('echo "::add-mask::$tok"\n', 'echo "::add-mask::$tok"\n            python3 -I product-reads/ask.py "$REPO"\n', 1)),
     ("a retry of a read that did not finish", lambda t: t.replace(' python3 -I product-reads/ask.py "$REPO" $flag', ' python3 -I product-reads/ask.py "$REPO" $flag again', 1)),
 )

@@ -353,7 +353,7 @@ jobs:
         if: steps.gather.outputs.too_big == 'no'
         continue-on-error: true
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           # The weekly cash limit is a secret, never a file (decision 0014, D).
           # Unset, the key's own remaining limit is the cap.
@@ -527,12 +527,10 @@ jobs:
 
           # The effort the role reads at, as the registry sets it and
           # review-gate.py holds it: max for reviewer-main (his ruling, 28
-          # September 2026), high for reviewer-risky (decision 0019). The claude-code interface runs on a
-          # Claude subscription token from `claude setup-token`, which Anthropic
-          # sanctions for the unmodified Claude Code binary reading this
-          # variable — not for a hand-written call to the Messages API, whatever
-          # header the token rides on. So that read runs through the CLI.
-          # `--bare` is deliberately absent: it never reads this variable. Every
+          # September 2026), high for reviewer-risky (decision 0019). The claude-code interface runs on the
+          # Console API key, paid from the API credit and never from a subscription
+          # (his ruling, 23 December 2026), through the same pinned CLI as before,
+          # so the read itself is unchanged. Every
           # tool is off and settings are ignored, so "read the code, write one
           # verdict, nothing else" is enforced rather than intended, and nothing
           # a hostile diff says can make a tool run. The openai-compatible
@@ -584,7 +582,7 @@ jobs:
             local r=0 n=""
             case "$interface" in
               claude-code)
-                [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
+                [ -n "${ANTHROPIC_API_KEY:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
                 n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
                 timeout --kill-after=60s "${2}s" claude -p \
                   --model "$model" \
