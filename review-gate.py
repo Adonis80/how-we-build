@@ -2838,6 +2838,16 @@ def _check_registry(path=REGISTRY, quiet=False):
         fault(f)
     for f in _role_slot_faults(resolve, reg):
         fault(f)
+    # EVERY PROVIDER SAYS WHO PAYS (his ruling, 23 December 2026): cash, credit
+    # or plan, and a credit the day it lapses. One that does not is refused.
+    for what, bend in (("says no funding", lambda p: p.pop("funding", None)),
+                       ("names a funding that is none", lambda p: p.update(funding="free")),
+                       ("is paid from a credit with no day", lambda p: (p.update(funding="credit"), p.pop("funding_expires", None)))):
+        for name in sorted(reg.get("providers") or {}):
+            bent = json.loads(json.dumps(reg))
+            bend(bent["providers"][name])
+            if not any("provider %s " % name in f for f in resolve.check(bent)):
+                fault("a registry whose provider %s %s passed its check" % (name, what))
     # NOTHING STANDS BEHIND A REVIEWER (his rulings, 5 and 6 October 2026, which
     # his of 9 October amends for reviewer-risky alone, decision 0019): when the
     # reviewer does not answer the commit stays unread and he is told, so no
@@ -3609,6 +3619,45 @@ def _check_spending(ask, path, quiet=False):
         ask.log_event(open_cash, {"attempt": n, "event": "reserve", "bound": 0.6})
         no_bound = os.path.join(d, "nobound.jsonl")
         ask.record_open(no_bound, "reviewer-main", "m1", "openai-compatible")
+
+        # WHO PAYS IS THE REGISTRY'S WORD (his ruling, 23 December 2026): a
+        # read's billing is its provider's `funding`, a credit past its day is
+        # cash, a registry that does not say is unknown and never a guess, and
+        # only a model the registry does not list is told by its interface.
+        fund = os.path.join(d, "funding.json")
+
+        def funded(word, lapses=None):
+            with open(fund, "w", encoding="utf-8") as f:
+                json.dump({"providers": {"p": dict({"funding": word}, **({"funding_expires": lapses} if lapses else {}))},
+                           "models": {"mx": {"provider": "p"}}}, f)
+        for word, lapses, model, route, want, what in (
+                ("credit", "2026-12-30", "mx", "claude-code", "credit", "a credit before its day"),
+                ("credit", "2026-12-23", "mx", "claude-code", "credit", "a credit on its day"),
+                ("credit", "2026-12-22", "mx", "claude-code", "cash", "a lapsed credit"),
+                ("credit", None, "mx", "claude-code", "unknown", "a credit with no day"),
+                ("plan", None, "mx", "openai-compatible", "plan", "a plan over the other interface"),
+                ("cash", None, "mx", "claude-code", "cash", "cash through the tool"),
+                ("free", None, "mx", "claude-code", "unknown", "a word that is no funding"),
+                ("credit", "2026-12-30", "m1", "claude-code", "plan", "a model the registry does not list")):
+            funded(word, lapses)
+            got = ask.billing_of(model, route, fund, "2026-12-23")
+            if got != want:
+                fault("%s was billed as %r, not %r" % (what, got, want))
+        with open(fund, "w", encoding="utf-8") as f:
+            f.write("{not json")
+        if ask.billing_of("mx", "claude-code", fund, "2026-12-23") != "unknown":
+            fault("a registry that cannot be read was guessed at by its interface")
+        funded("credit", "2999-12-31")
+        on_credit = os.path.join(d, "credit.jsonl")
+        n = ask.record_open(on_credit, "reviewer-risky", "mx", "claude-code", fund)
+        ask.log_event(on_credit, {"attempt": n, "event": "close", "outcome": "answered", "sent": True, "settled": True, "cost": 0.25})
+        line = ask.summary(on_credit)
+        for want in ("#1 reviewer-risky mx credit", "credit, all attempts: 0.25 USD (free credit, never added to cash)",
+                     "cash, all attempts: 0 USD", "plan, all attempts: 0 USD"):
+            if want not in line:
+                fault("a read on a credit did not say %r (%s)" % (want, line))
+        if "credit, all attempts" in ask.summary(no_bound):
+            fault("a spend line with no read on a credit named one")
 
         # A FINISHED REQUEST OF THIS JOB, counted in full: it cost `cost`, and
         # when it was checked the provider showed `shown` (a record #154 kept;

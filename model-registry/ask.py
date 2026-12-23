@@ -624,36 +624,45 @@ def incomplete_file(path):
 
 # ONE RECORD PER ATTEMPT (decision 0014, A): an append-only ledger, one JSON
 # event a line. Cash is what a provider bills per request; plan is an
-# allowance. They are never added together.
+# allowance; credit is a free balance until the day it lapses. They are never
+# added together. BILLING is the word for a model the registry does not list.
 BILLING = {"openai-compatible": "cash", "claude-code": "plan"}
 
 
-def billing_of(model, interface, registry=None):
+def billing_of(model, interface, registry=None, today=None):
     """Who pays for a read by `model`: its provider's own `funding` in the registry
-    beside this file (his ruling, 23 December 2026), so a funding route is swapped
-    there and nowhere else. Only a model the registry does not list, or a registry
-    that cannot be read, is told by its interface as before."""
+    beside this file (his ruling, 23 December 2026). It is a label for the spend
+    line and the cash check, not the money's route: which key a caller holds is
+    still the workflow's.
+
+    A credit past the day it lapses is cash: the read is paid use from then on,
+    so it is said and counted as cash, never as free. A registry that is there
+    and cannot be read, or a listed model whose provider does not say who pays,
+    is `unknown`, never a guess. Only where the registry knows nothing of the
+    model, or there is no registry beside this file, does the interface tell it
+    as it did before."""
+    path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
+    if not os.path.exists(path):
+        return BILLING.get(interface, "unknown")
     try:
-        path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
         with open(path, encoding="utf-8") as f:
             reg = json.load(f)
-        funding = reg["providers"][reg["models"][model]["provider"]]["funding"]
-        if funding in ("cash", "credit", "plan"):
+        models = reg["models"]
+        if model not in models:
+            return BILLING.get(interface, "unknown")
+        provider = reg["providers"][models[model]["provider"]]
+        funding = provider["funding"]
+        if funding == "credit":
+            lapses = str(provider["funding_expires"])
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", lapses):
+                return "unknown"
+            day = today or time.strftime("%Y-%m-%d", time.gmtime())
+            return "cash" if day > lapses else "credit"
+        if funding in ("cash", "plan"):
             return funding
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return BILLING.get(interface, "unknown")
-# What an attempt's exit or its answer's subtype says happened: (the outcome,
-# whether the request was sent, whether what it cost is settled).
-OUTCOMES = {
-    "budget_refused": ("budget refused", False, True),
-    "too_big": ("not sent: past the most a read may carry", False, True),
-    "provider_limit": ("budget refused by the provider's limit", True, True),
-    "unreachable": ("unreachable, response lost", True, False),
-    "no_credential": ("not sent: no credential", False, True),
-    "unresolved": ("not sent: unresolved", False, True),
-    "request_refused": ("not sent: the request failed its check before sending", False, True),
-}
+    return "unknown"
 
 
 def _events(ledger):
@@ -715,10 +724,10 @@ def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0
 
 
-def record_open(ledger, role, model, interface):
+def record_open(ledger, role, model, interface, registry=None):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
     if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
-                              "route": interface, "billing": billing_of(model, interface)}):
+                              "route": interface, "billing": billing_of(model, interface, registry)}):
         raise OSError("attempt log unavailable")
     return n
 
