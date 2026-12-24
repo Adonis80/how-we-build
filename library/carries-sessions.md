@@ -41,7 +41,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - `Personal data or payments affected: yes/no — reason` (what counts as yes: `library/reviewer.md`).
 - `evidence`: what this slice captures or deliberately does not, which decision it can improve, what cost or retention it adds; "None, because …" is valid. Anything the product learns from is kept with its origin (a statement, an observation or a derived result; who recorded it, when, under which notice), for a permitted purpose and period, provably deletable, any justified exception written down (`RICH-DATA.md`); the product's own test in the slice proves it.
 - `Advisories`, once a read passes with any: each one taken (the item it becomes) or left, and why; what the merge's bookkeeping writes in (*Its roadmap*).
-- After a read, one cost line from the read's spend line, by check-run link and commit: the totals over all attempts, cash and plan allowance apart and never added, the unresolved count; missing history marked partial or unknown, never claimed complete, never zero.
+- After a read, one cost line from the read's spend line, by check-run link and commit: the totals over all attempts, cash, plan allowance and any free credit apart and never added, the unresolved count; missing history marked partial or unknown, never claimed complete, never zero.
 
 ## Juku defaults
 

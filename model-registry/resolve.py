@@ -34,6 +34,12 @@ KINDS = ("callable", "conversation")
 ASSIGNMENTS = ("assigned", "operational")
 USABLE = ("active", "fallback", "canary")
 STATUSES = ("candidate", "canary", "active", "fallback", "deprecated", "blocked")
+# WHO PAYS FOR A PROVIDER'S READS (his ruling, 23 December 2026: models and
+# funding routes are swapped in this file, not in a caller). cash is billed per
+# request; credit is a free balance that runs out or lapses, so it says when;
+# plan is a subscription's allowance. A caller reads it here and never guesses
+# it from the tool it calls through.
+FUNDINGS = ("cash", "credit", "plan")
 FIELDS = ("role", "kind", "model", "name", "provider", "interface", "base_url", "credential", "effort",
           "effort_checked", "fallback", "app", "picker", "assignment", "proved", "version")
 # A role name is the only thing another file may say, so it is a plain word.
@@ -252,6 +258,13 @@ def check(reg):
             faults.append("%s has status %r" % (mid, model.get("status")))
         if not DATE.match(str(model.get("checked", ""))) or not model.get("source"):
             faults.append("%s does not say when it was checked and where" % mid)
+    for pid, provider in sorted((reg.get("providers") or {}).items()):
+        funding = provider.get("funding") if isinstance(provider, dict) else None
+        if funding not in FUNDINGS:
+            faults.append("provider %s does not say who pays: funding is %r, not %s"
+                          % (pid, funding, "/".join(FUNDINGS)))
+        elif funding == "credit" and not DATE.match(str(provider.get("funding_expires", ""))):
+            faults.append("provider %s is paid from a credit and does not say the day it lapses" % pid)
     for aid, app in sorted((reg.get("apps") or {}).items()):
         if not DATE.match(str(app.get("checked", ""))) or not app.get("source"):
             faults.append("app %s does not say when it was checked and where" % aid)

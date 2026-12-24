@@ -454,7 +454,10 @@ def admit(base_url, key, lim, body_bytes, ledger, attempt, weekly, inflight, fet
     reserved = others * RUN_ATTEMPTS * bound(lim, READ_MOST)
     finished = 0.0
     for a in attempts(ledger):
-        if a["attempt"] == str(attempt) or a.get("billing") != "cash" or not a.get("sent", True):
+        # Only a plan's allowance or a live credit is left out. A lapsed credit is
+        # recorded as cash, and a read whose payer is unknown is counted as cash
+        # too: an unknown payer is never a free one.
+        if a["attempt"] == str(attempt) or a.get("billing") in ("plan", "credit") or not a.get("sent", True):
             continue
         if a["unresolved"]:
             if not _number(a.get("bound")):
@@ -624,8 +627,11 @@ def incomplete_file(path):
 
 # ONE RECORD PER ATTEMPT (decision 0014, A): an append-only ledger, one JSON
 # event a line. Cash is what a provider bills per request; plan is an
-# allowance. They are never added together.
+# allowance; credit is a free balance until the day it lapses. They are never
+# added together. BILLING is the word for a model the registry does not list.
 BILLING = {"openai-compatible": "cash", "claude-code": "plan"}
+
+
 # What an attempt's exit or its answer's subtype says happened: (the outcome,
 # whether the request was sent, whether what it cost is settled).
 OUTCOMES = {
@@ -637,6 +643,42 @@ OUTCOMES = {
     "unresolved": ("not sent: unresolved", False, True),
     "request_refused": ("not sent: the request failed its check before sending", False, True),
 }
+
+
+def billing_of(model, interface, registry=None, today=None):
+    """Who pays for a read by `model`: its provider's own `funding` in the registry
+    beside this file (his ruling, 23 December 2026). It is a label for the spend
+    line and the cash check, not the money's route: which key a caller holds is
+    still the workflow's.
+
+    A credit past the day it lapses is cash: the read is paid use from then on,
+    so it is said and counted as cash, never as free. A registry that is there
+    and cannot be read, or a listed model whose provider does not say who pays,
+    is `unknown`, never a guess. Only where the registry knows nothing of the
+    model, or there is no registry beside this file, does the interface tell it
+    as it did before."""
+    path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
+    if not os.path.exists(path):
+        return BILLING.get(interface, "unknown")
+    try:
+        with open(path, encoding="utf-8") as f:
+            reg = json.load(f)
+        models = reg["models"]
+        if model not in models:
+            return BILLING.get(interface, "unknown")
+        provider = reg["providers"][models[model]["provider"]]
+        funding = provider["funding"]
+        if funding == "credit":
+            lapses = str(provider["funding_expires"])
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", lapses):
+                return "unknown"
+            day = today or time.strftime("%Y-%m-%d", time.gmtime())
+            return "cash" if day > lapses else "credit"
+        if funding in ("cash", "plan"):
+            return funding
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return "unknown"
 
 
 def _events(ledger):
@@ -698,10 +740,10 @@ def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0
 
 
-def record_open(ledger, role, model, interface):
+def record_open(ledger, role, model, interface, registry=None):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
     if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
-                              "route": interface, "billing": BILLING.get(interface, "unknown")}):
+                              "route": interface, "billing": billing_of(model, interface, registry)}):
         raise OSError("attempt log unavailable")
     return n
 
@@ -787,8 +829,11 @@ def summary(ledger):
             return "0 USD, no %s attempt" % kind
         return "%s USD" % _usd(t[0]) if not t[1] else "unknown (%s USD known, %d attempt(s) unknown)" % (_usd(t[0]), t[1])
     unresolved = sum(1 for a in attempts(ledger) if a["unresolved"])
-    return "attempts: %s; cash, all attempts: %s; plan, all attempts: %s (allowance, never added to cash); unresolved: %d" % (
-        "; ".join(rows) or "none", total("cash"), total("plan"), unresolved)
+    # A free credit is said apart, and only when a read drew on one: it is
+    # neither cash nor a plan's allowance, and is never added to either.
+    credit = "; credit, all attempts: %s (free credit, never added to cash)" % total("credit") if "credit" in totals else ""
+    return "attempts: %s; cash, all attempts: %s; plan, all attempts: %s (allowance, never added to cash)%s; unresolved: %d" % (
+        "; ".join(rows) or "none", total("cash"), total("plan"), credit, unresolved)
 
 
 def note(text):
