@@ -629,6 +629,19 @@ def incomplete_file(path):
 BILLING = {"openai-compatible": "cash", "claude-code": "plan"}
 
 
+# What an attempt's exit or its answer's subtype says happened: (the outcome,
+# whether the request was sent, whether what it cost is settled).
+OUTCOMES = {
+    "budget_refused": ("budget refused", False, True),
+    "too_big": ("not sent: past the most a read may carry", False, True),
+    "provider_limit": ("budget refused by the provider's limit", True, True),
+    "unreachable": ("unreachable, response lost", True, False),
+    "no_credential": ("not sent: no credential", False, True),
+    "unresolved": ("not sent: unresolved", False, True),
+    "request_refused": ("not sent: the request failed its check before sending", False, True),
+}
+
+
 def billing_of(model, interface, registry=None, today=None):
     """Who pays for a read by `model`: its provider's own `funding` in the registry
     beside this file (his ruling, 23 December 2026). It is a label for the spend
