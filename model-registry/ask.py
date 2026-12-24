@@ -7,6 +7,7 @@
     ask.py request ANSWER_FILE                          prints requested names, one a line; `?` for an unavailable name
     ask.py supplement ANSWER ROOT HEAD PROMPT SYSTEM [RULEBOOK]
     ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
+    ask.py billing MODEL INTERFACE                      prints cash, credit, plan or unknown
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
     ask.py record unsent LEDGER                         exit 0 when the job sent no request at all
@@ -832,6 +833,10 @@ def summary(ledger):
     # A free credit is said apart, and only when a read drew on one: it is
     # neither cash nor a plan's allowance, and is never added to either.
     credit = "; credit, all attempts: %s (free credit, never added to cash)" % total("credit") if "credit" in totals else ""
+    # And a read whose payer is unknown is totalled apart when there is one:
+    # the cash check counts it as cash, so the line never leaves it out.
+    if "unknown" in totals:
+        credit += "; payer unknown, all attempts: %s (counted as cash by the cash check)" % total("unknown")
     return "attempts: %s; cash, all attempts: %s; plan, all attempts: %s (allowance, never added to cash)%s; unresolved: %d" % (
         "; ".join(rows) or "none", total("cash"), total("plan"), credit, unresolved)
 
@@ -953,6 +958,11 @@ def main(argv):
         return 0
     if len(argv) == 3 and argv[1] == "incomplete":
         incomplete_file(argv[2])
+        return 0
+    if len(argv) == 4 and argv[1] == "billing":
+        # Who pays for a read by MODEL through INTERFACE, as the registry beside
+        # this file says today: the word a caller refuses a paid read on.
+        print(billing_of(argv[2], argv[3]))
         return 0
     if len(argv) >= 3 and argv[1] == "record":
         if argv[2] == "open" and len(argv) == 7:
