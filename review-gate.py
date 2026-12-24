@@ -3658,6 +3658,24 @@ def _check_spending(ask, path, quiet=False):
                 fault("a read on a credit did not say %r (%s)" % (want, line))
         if "credit, all attempts" in ask.summary(no_bound):
             fault("a spend line with no read on a credit named one")
+        # AND THE CASH CHECK COUNTS BY THAT WORD: a finished read of 0.49 on a
+        # lapsed credit, or with no payer known, leaves no room under a weekly
+        # limit of 1 with 0.5 spent, as a cash read leaves none; the same read
+        # on a live credit or a plan's allowance is not cash and leaves room.
+        for word, lapses, admitted, what in (("credit", "2000-01-01", False, "a lapsed credit"),
+                                             ("free", None, False, "a payer the registry does not say"),
+                                             ("credit", "2999-12-31", True, "a live credit"),
+                                             ("plan", None, True, "a plan's allowance")):
+            funded(word, lapses)
+            led = os.path.join(d, "paid-%s-%s.jsonl" % (word, lapses))
+            n = ask.record_open(led, "reviewer-risky", "mx", "openai-compatible", fund)
+            ask.log_event(led, {"attempt": n, "event": "reserve", "bound": 0.6})
+            ask.log_event(led, {"attempt": n, "event": "close", "outcome": "answered", "sent": True, "settled": True, "cost": 0.49})
+            most = ask.admit("https://provider.test/api/v1", "k", lim, 9000, led, "9", "1", "0",
+                             fetch=_fake_net({"/key": {"data": ok}}, []))[0]
+            if (most is not None) != admitted:
+                fault("after a finished read on %s the next cash request was %s"
+                      % (what, "admitted" if most is not None else "refused"))
 
         # A FINISHED REQUEST OF THIS JOB, counted in full: it cost `cost`, and
         # when it was checked the provider showed `shown` (a record #154 kept;

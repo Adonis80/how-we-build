@@ -454,7 +454,10 @@ def admit(base_url, key, lim, body_bytes, ledger, attempt, weekly, inflight, fet
     reserved = others * RUN_ATTEMPTS * bound(lim, READ_MOST)
     finished = 0.0
     for a in attempts(ledger):
-        if a["attempt"] == str(attempt) or a.get("billing") != "cash" or not a.get("sent", True):
+        # Only a plan's allowance or a live credit is left out. A lapsed credit is
+        # recorded as cash, and a read whose payer is unknown is counted as cash
+        # too: an unknown payer is never a free one.
+        if a["attempt"] == str(attempt) or a.get("billing") in ("plan", "credit") or not a.get("sent", True):
             continue
         if a["unresolved"]:
             if not _number(a.get("bound")):
