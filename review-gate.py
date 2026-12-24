@@ -3676,6 +3676,8 @@ def _check_spending(ask, path, quiet=False):
             if (most is not None) != admitted:
                 fault("after a finished read on %s the next cash request was %s"
                       % (what, "admitted" if most is not None else "refused"))
+            if ("payer unknown, all attempts: 0.49 USD" in ask.summary(led)) != (word == "free"):
+                fault("the spend line after a read on %s did not total an unknown payer, and only one" % what)
 
         # A FINISHED REQUEST OF THIS JOB, counted in full: it cost `cost`, and
         # when it was checked the provider showed `shown` (a record #154 kept;
@@ -4434,6 +4436,7 @@ def attempts_say(text, steps, denied=False):
                 interface) echo "$STEP_IFACE" ;;
                 effort) echo max ;;
                 kind) echo callable ;;
+                credential) echo ANTHROPIC_API_KEY ;;
               esac
             }}
             """).format(d=d, reg=os.path.abspath(os.path.dirname(CALLER)), models=models)
@@ -4463,8 +4466,69 @@ echo '{"subtype":"no_verdict"}' > "$out"
     return len(got), sum(1 for a in got if a["unresolved"]), [a.get("outcome") for a in got]
 
 
+# THE TOOL IS GIVEN THE KEY THE REGISTRY NAMES AND NO OTHER, AND NO PAID READ IS
+# SENT (his ruling, 23 December 2026: funding routes are swapped in the
+# registry, never silently). (what, the credential the registry names, who the
+# registry says pays, the key the environment holds for it) and what the tool
+# saw, or the refusal that stopped the read before it was sent.
+KEY_CASES = (
+    ("the Console key named", "ANTHROPIC_API_KEY", "credit", "a", "A=a O="),
+    ("the subscription named", "CLAUDE_CODE_OAUTH_TOKEN", "plan", "o", "A= O=o"),
+    ("a key this tool does not take", "OPENROUTER_API_KEY", "credit", "x", "no_credential"),
+    ("no credential named", "", "credit", "", "no_credential"),
+    ("the named key not held", "ANTHROPIC_API_KEY", "credit", "", "no_credential"),
+    ("a lapsed credit, which is cash", "ANTHROPIC_API_KEY", "cash", "a", "budget_refused"),
+    ("a registry that does not say who pays", "ANTHROPIC_API_KEY", "unknown", "a", "budget_refused"),
+)
+
+
+def key_says(text, cred, bill, held):
+    """Run the file's real `ask()` through claude-code: what the tool saw of the two keys, or the refusal's subtype."""
+    fn = _block(text, lambda l: l == "ask() {", lambda l: l == "}")
+    if not fn:
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        bin_ = os.path.join(d, "bin")
+        os.makedirs(bin_)
+        with open(os.path.join(bin_, "claude"), "w") as f:
+            f.write('#!/usr/bin/env bash\nprintf \'A=%s O=%s\' "${ANTHROPIC_API_KEY:-}" "${CLAUDE_CODE_OAUTH_TOKEN:-}" > "$SEEN"\n'
+                    'cat > /dev/null\necho \'{"result":"{}"}\'\n')
+        os.chmod(os.path.join(bin_, "claude"), 0o755)
+        for name in ("prompt.txt", "system.txt"):
+            open(os.path.join(d, name), "w").write("x")
+        script = textwrap.dedent("""\
+            set -uo pipefail
+            t='{d}'; out='{d}/resp.json'; err='{d}/err.txt'; ledger='{d}/attempts.jsonl'; reg='{d}'; schema='{{}}'
+            inflight() {{ echo 0; }}
+            resolve() {{
+              case "$2" in
+                model) echo m ;; interface) echo claude-code ;; effort) echo max ;; kind) echo callable ;;
+                credential) echo "$CRED" ;;
+              esac
+            }}
+            python3() {{ case "$2" in billing) echo "$BILL" ;; record) [ "$3" != open ] || echo 1 ;; esac; }}
+            timeout() {{ shift 2; "$@"; }}
+            """).format(d=d) + "\n".join(l.replace("/tmp/", d + "/") for l in fn) + \
+            '\nask role 20 || true\n'
+        env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""), CRED=cred, BILL=bill,
+                   SEEN=os.path.join(d, "seen"), ANTHROPIC_API_KEY="a", CLAUDE_CODE_OAUTH_TOKEN="o")
+        if cred in env:
+            env[cred] = held
+        try:
+            subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60, env=env)
+            if os.path.exists(os.path.join(d, "seen")):
+                return open(os.path.join(d, "seen"), encoding="utf-8").read()
+            return json.load(open(os.path.join(d, "resp.json"), encoding="utf-8")).get("subtype")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+
+
 def attempts_faults(text, path):
     lost = []
+    for what, cred, bill, held, want in KEY_CASES:
+        got = key_says(text, cred, bill, held)
+        if got != want:
+            lost.append("with %s the tool given only that key or the read refused unsent (%r, not %r)" % (what, got, want))
     for what, steps, records, unresolved, outcomes in ATTEMPT_CASES:
         got = attempts_say(text, steps)
         if got != (records, unresolved, outcomes):
@@ -4489,6 +4553,9 @@ ATTEMPT_LOOSENINGS = (
     ("call after failed attempt log", lambda t: t.replace(ATTEMPT_OPEN, ATTEMPT_OPEN.replace("return 2", "true"), 1)),
     ("stale answer after failed log", lambda t: t.replace(ATTEMPT_OPEN, ATTEMPT_OPEN.split(" || ")[0] + " || return 2", 1)),
     ("no record opened", lambda t: t.replace(ATTEMPT_OPEN, ":", 1)),
+    ("the other key left in the tool's reach", lambda t: t.replace("ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;", "ANTHROPIC_API_KEY) ;;", 1)),
+    ("any key taken for the tool", lambda t: t.replace("*) cred=NO_SUCH_KEY ;;", "*) ;;", 1)),
+    ("a paid read sent", lambda t: t.replace("                  credit|plan) ;;\n", "                  credit|plan|cash|unknown) ;;\n", 1)),
     ("a record never closed", lambda t: t.replace('[ -z "$n" ] || python3 "$reg/ask.py" record close', '[ -n "$n" ] || python3 "$reg/ask.py" record close', 1)),
     ("a failed call recorded as answered", lambda t: t.replace('< "$t/prompt.txt" > "$out" 2> "$err" || r=$? ;;', '< "$t/prompt.txt" > "$out" 2> "$err" ;;', 1).replace('< /tmp/prompt.txt > "$out" 2> "$err" || r=$? ;;\n              openai', '< /tmp/prompt.txt > "$out" 2> "$err" ;;\n              openai', 1)),
     ("the attempts kept from the spend line", lambda t: t.replace(ATTEMPT_SPEND, "attempts: none", 1)),
@@ -5169,9 +5236,9 @@ def canary_faults(text, review, caller):
     lost = [what for line, what in CANARY_MUST if line not in text]
     if re.search(r"^  (schedule|pull_request|issue_comment)", text, re.M):
         lost.append("no clock and no trigger a branch can start (library/reviewer-parking.md)")
-    if sorted(set(re.findall(r"secrets\.([A-Z_]+)", text))) != ["ANTHROPIC_CONSOLE_API_KEY", "OPENROUTER_API_KEY",
-                                                                  "REVIEW_CASH_WEEKLY"]:
-        lost.append("no secret but the two providers' credentials and the weekly limit")
+    if sorted(set(re.findall(r"secrets\.([A-Z_]+)", text))) != ["ANTHROPIC_CONSOLE_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN",
+                                                                  "OPENROUTER_API_KEY", "REVIEW_CASH_WEEKLY"]:
+        lost.append("no secret but the providers' credentials the registry may name and the weekly limit")
     # A role read through claude-code (decision 0019) is read by review.yml's
     # own pinned tool, installed where no secret is, as review.yml installs it.
     steps = re.split(r"\n\s*- name: ", text)

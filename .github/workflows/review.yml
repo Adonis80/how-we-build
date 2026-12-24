@@ -354,6 +354,7 @@ jobs:
         continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_CONSOLE_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           # The weekly cash limit is a secret, never a file (decision 0014, D).
           # Unset, the key's own remaining limit is the cap.
@@ -582,7 +583,26 @@ jobs:
             local r=0 n=""
             case "$interface" in
               claude-code)
-                [ -n "${ANTHROPIC_API_KEY:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
+                # THE KEY IS THE ONE THE REGISTRY NAMES, AND THE TOOL IS GIVEN NO OTHER
+                # (his ruling, 23 December 2026: funding routes are swapped in the
+                # registry, never silently). The provider's `credential` says which of
+                # the two keys this tool takes; the other is dropped from the job, which
+                # reads one role through one route, so a read cannot fall through to a
+                # route nobody chose. And a
+                # read whose funding is not a live credit or a plan's allowance is
+                # refused before it is sent: a lapsed credit is paid use, and this
+                # route has no cash check to admit it.
+                local cred; cred=$(resolve "$role" credential) || cred=""
+                case "$cred" in
+                  ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;
+                  CLAUDE_CODE_OAUTH_TOKEN) unset ANTHROPIC_API_KEY ;;
+                  *) cred=NO_SUCH_KEY ;;
+                esac
+                [ -n "${!cred:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
+                case "$(python3 "$reg/ask.py" billing "$model" "$interface")" in
+                  credit|plan) ;;
+                  *) printf '{"is_error":true,"subtype":"budget_refused"}\n' > "$out"; : > "$err"; return 2 ;;
+                esac
                 n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
                 timeout --kill-after=60s "${2}s" claude -p \
                   --model "$model" \
