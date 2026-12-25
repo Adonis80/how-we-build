@@ -13,7 +13,8 @@ carries the registry. Each read is given
 HOW-WE-BUILD.md; the README's *Where each topic lives* table; each file the
 change touches, whole, or past WHOLE bytes the sections its hunks fall in; the
 partners PARTNERS names, both ways, a large one as the sections that name a
-touched file; every page that names a touched file by its path, as its
+touched file; every file the change's own lines cite, by a link or by its path
+(#461); every page that names a touched file by its path, as its
 passages that name one (#235, fix 3); and, on a
 `code` or `risky` read, the registry. Everything else is named with its size
 and left out, so a reader that needed it says so (`needs-context`), naming a
@@ -802,6 +803,38 @@ def changed_lines(diff, path):
     return "\n".join(out)
 
 
+# THE FILES A CHANGE ITSELF CITES (#461, 24 December 2026). The selection
+# followed names one way: a page that names a touched file came with it, and a
+# page the change's own lines send the reader to did not. #461 rewrote two Juku
+# defaults that link library/hypersolid.md and library/voice-native.md; both
+# were named as left out, two reads asked for them, and neither could clear. So
+# a tracked file the change's added or removed lines cite, by a link relative
+# to the touched page or by its path from the root, is given whole, in the
+# order cited, up to WHOLE bytes each and CITED_MOST bytes together. One past
+# either is given as the names of its units, each one a reader may ask for:
+# whole or not at all, never cut to fit a size.
+CITED_MOST = 120000
+CITED = "%s: %d bytes, cited by the change; its units, by name, each one a reader may ask for as %s#name"
+_LINK = re.compile(r"\]\(\s*<?([^)\s>#]+)")
+
+
+def cited(touched, tree, diff):
+    """The tracked files the change's own lines cite, in the order cited, each once, the touched ones aside."""
+    known, out = set(tree), []
+    for t in touched:
+        lines = changed_lines(diff, t)
+        found = []
+        for m in _LINK.finditer(lines):
+            target = m.group(1)
+            if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|/", target):
+                found.append((m.start(1), os.path.normpath(os.path.join(os.path.dirname(t), target)).replace(os.sep, "/")))
+        found += [(lines.find(f), f) for f in tree if "/" in f and f in lines]
+        for _, f in sorted(found):
+            if f in known and f not in touched and f not in out:
+                out.append(f)
+    return out
+
+
 def partners(touched, tree, diff):
     """The partner entries the touched files bring in, both ways, in order.
 
@@ -885,6 +918,20 @@ def select(cls, tree, changed, diff, read=_read):
             elif units:
                 give_part(name, "index", "%s: %d bytes; its sections naming the change's files, by name, each "
                           "one a reader may ask for as %s#name" % (name, size, name), "\n".join(units) + "\n")
+    room = CITED_MOST
+    for f in cited(touched, tree, diff):
+        # The brief is given from main, and a file already given, whole or in part, is not given twice.
+        if f not in pool or f in whole or f == "AGENTS.md" or any(n == f for n, _ in parts):
+            continue
+        text = read(f)
+        if text is None:
+            continue
+        size = len(text.encode("utf-8"))
+        if size <= min(WHOLE, room):
+            room -= size
+            give(f, text)
+        else:
+            give_part(f, "cited", CITED % (f, size, f), "\n".join(n or OPENING for n, _, _ in spans_of(text, f)) + "\n")
     for f in pool:
         if f in whole or not f.endswith(".md") or any(fnmatch.fnmatchcase(f, n) for n in NOT_NAMING):
             continue

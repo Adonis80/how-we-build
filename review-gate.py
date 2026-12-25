@@ -4854,6 +4854,28 @@ def _check_context(path=None, quiet=False):
         return given, [m for m, t, b in picked if t is not None], left, {m: t for m, t, b in picked if t is not None}
     sizes = []
     try:
+        # THE FILES A CHANGE ITSELF CITES (#461's two reads, 24 December 2026:
+        # both asked for the two pages its new lines link, and neither could
+        # clear). A file the change's added or removed lines cite, by a link
+        # from its page or by its path, comes whole; one past the size given
+        # whole comes as the names of its units; one it does not cite, or
+        # cites only on another site, stays left out.
+        big = "# Big\n\n## One\n\n" + "x" * (ctx.WHOLE + 1) + "\n"
+        files = {"HOW-WE-BUILD.md": "page\n", "library/a.md": "page\n", "library/law.md": "the law\n",
+                 "library/voice.md": "the voice\n", "library/big.md": big, "library/quiet.md": "not cited\n",
+                 "library/gone.md": "was cited\n"}
+        got, marks, left_out, texts = made_up(
+            "words", files, ["library/a.md"],
+            "diff --git a/library/a.md b/library/a.md\n@@ -1,2 +1,2 @@\n-page, see [old](gone.md)\n"
+            "+page, under [the law](law.md#one) and `library/voice.md`, [big](big.md), [out](https://x.test/quiet.md)\n")
+        for f in ("library/law.md", "library/voice.md", "library/gone.md"):
+            if texts.get(f) != files[f]:
+                fault("a file the change's own lines cite, %s, was not given whole (#461)" % f)
+        if "library/quiet.md" in got or "library/quiet.md" not in left_out:
+            fault("a file the change does not cite was given, or was not named as left out")
+        if not any(m.startswith("library/big.md: ") and "cited by the change" in m for m in marks) \
+                or any("x" * 100 in t for m, t in texts.items() if m.startswith("library/big.md")):
+            fault("a cited file past the size given whole was not given as the names of its units")
         given, left, size = run("words", ["README.md"])
         sizes.append(("a README-only change", size, CONTEXT_WORDS_TARGET))
         if not any(m.startswith("%s: " % REGISTRY) and re.search(r": \d+ bytes, left out", m) for m in left):
@@ -5632,6 +5654,8 @@ def _check_product_glm(quiet=False):
 
 
 CONTEXT_LOOSENINGS = (
+    ("the files a change cites left out", "    for f in cited(touched, tree, diff):\n", "    for f in ():\n"),
+    ("a cited file of any size given whole", "        if size <= min(WHOLE, room):\n", "        if True:\n"),
     ("the registry dropped from a code read", "        give(REGISTRY, read(REGISTRY))", "        pass"),
     ("a risky read given every file whole", "    touched = [f for f in changed if f in tree]\n",
      "    touched = [f for f in changed if f in tree]\n    if cls == \"risky\":\n        touched = list(pool)\n"),
