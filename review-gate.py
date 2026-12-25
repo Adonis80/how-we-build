@@ -4861,20 +4861,20 @@ def _check_context(path=None, quiet=False):
         # whole comes as the names of its units; one it does not cite, or
         # cites only on another site, stays left out.
         big = "# Big\n\n## One\n\n" + "x" * (ctx.WHOLE + 1) + "\n"
-        files = {"HOW-WE-BUILD.md": "page\n", "library/a.md": "page\n", "library/law.md": "the law\n",
-                 "library/voice.md": "the voice\n", "library/big.md": big, "library/quiet.md": "not cited\n",
-                 "library/gone.md": "was cited\n"}
+        files = {"HOW-WE-BUILD.md": "page\n", "pages/a.md": "page\n", "pages/law.md": "the law\n",
+                 "pages/voice.md": "the voice\n", "pages/big.md": big, "pages/quiet.md": "not cited\n",
+                 "pages/gone.md": "was cited\n"}
         got, marks, left_out, texts = made_up(
-            "words", files, ["library/a.md"],
-            "diff --git a/library/a.md b/library/a.md\n@@ -1,2 +1,2 @@\n-page, see [old](gone.md)\n"
-            "+page, under [the law](law.md#one) and `library/voice.md`, [big](big.md), [out](https://x.test/quiet.md)\n")
-        for f in ("library/law.md", "library/voice.md", "library/gone.md"):
+            "words", files, ["pages/a.md"],
+            "diff --git a/pages/a.md b/pages/a.md\n@@ -1,2 +1,2 @@\n-page, see [old](gone.md)\n"
+            "+page, under [the law](law.md#one) and `pages/voice.md`, [big](big.md), [out](https://x.test/quiet.md)\n")
+        for f in ("pages/law.md", "pages/voice.md", "pages/gone.md"):
             if texts.get(f) != files[f]:
                 fault("a file the change's own lines cite, %s, was not given whole (#461)" % f)
-        if "library/quiet.md" in got or "library/quiet.md" not in left_out:
+        if "pages/quiet.md" in got or "pages/quiet.md" not in left_out:
             fault("a file the change does not cite was given, or was not named as left out")
-        if not any(m.startswith("library/big.md: ") and "cited by the change" in m for m in marks) \
-                or any("x" * 100 in t for m, t in texts.items() if m.startswith("library/big.md")):
+        if not any(m.startswith("pages/big.md: ") and "cited by the change" in m for m in marks) \
+                or any("x" * 100 in t for m, t in texts.items() if m.startswith("pages/big.md")):
             fault("a cited file past the size given whole was not given as the names of its units")
         given, left, size = run("words", ["README.md"])
         sizes.append(("a README-only change", size, CONTEXT_WORDS_TARGET))
