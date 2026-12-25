@@ -34,11 +34,11 @@ def brief(sources):
     return config, ('Protected review rules. Block violations.\n' + '\n'.join(lines) + '\n').encode()
 
 
-def evidence(changed, before, after, config, card, title, protected):
+def evidence(changed, before, after, config, card, title, protected, proposed=None):
     """Base and head both count. Removing a partner cannot opt a brick out."""
     paths = before | after
     required, ids, unbound = set(), set(), set()
-    covered = set()
+    covered, folders = set(), set()
     def add(test, contract):
         require(test and contract)
         required.update(test)
@@ -95,9 +95,19 @@ def evidence(changed, before, after, config, card, title, protected):
             written = protected(contract).decode()
             covered.update(re.findall(r"`([\w./-]+)`", written))
             tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", written))
+            if active and number == active['id']:
+                # A folder is a standing grant, so only the brick the commission on main
+                # approves may name one. In every other card a folder stays prose: inert.
+                folders.update(c for c in re.findall(r"`([\w./-]+/)`", written)
+                               if '..' not in c and not c.startswith(('/', '.')))
+        elif contract in after and proposed:
+            # A new card has no protected copy. The suites it names are its evidence, whole
+            # from the head. It binds no code: only a card on main covers a path.
+            tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", proposed(contract).decode()))
         add(tests, [contract])
-    # Unmapped product code needs a binding before it can be reviewed.
-    require(unbound <= (covered | required))
+    # Unmapped product code needs a binding before it can be reviewed: its own path, or
+    # the commissioned brick's folder, named with its closing slash by its card on main.
+    require(all(f in covered or f in required or f.startswith(tuple(folders)) for f in unbound))
     require(required <= after)
     return sorted(required)
 
@@ -132,7 +142,7 @@ def prepare(tmp, main, head, selected):
     if len(diff) > 600000:
         raise Oversize(f'diff {len(diff)} > 600000 bytes')
     paths = evidence(files, set(before), set(after), config, q1, (tmp / 'title.txt').read_text(),
-                     lambda name: read(before, name))
+                     lambda name: read(before, name), lambda name: read(after, name))
     deferred = set(policy['defer'])
     notices = []
     # A protected server-only check can stand alone only for a literal refusal
@@ -243,7 +253,59 @@ def finish(tmp):
     dest.write_bytes(pages + extra)
 
 
+def selftest():
+    """evidence() on made-up paths: what a card binds on main, and before it is there."""
+    card, suite, other, code = 'goals/B7.md', 'hosting/test-old.mjs', 'hosting/test-new.mjs', 'app/x.js'
+    inside, beside = 'app/eng/x.js', 'app/engine.js'
+    names = lambda *found: lambda path: ' '.join('`%s`' % f for f in found).encode()
+    b7, b8, card8 = {'approved': {'id': 'B7', 'tests': [suite]}}, {'approved': {'id': 'B8', 'tests': [suite]}}, 'goals/B8.md'
+    only7 = lambda path: names(suite, 'app/eng/')(path) if path == card else b''
+    def pick(changed, before, after, protected, proposed, commission=None):
+        try:
+            return evidence(changed, set(before), set(after), {'lanes': {}}, commission or {}, 'B7 card', protected, proposed)
+        except ValueError:
+            return 'refused'
+    cases = [
+        ('a new card is read with the suites it names', [card], [suite], [card, suite],
+         None, names(suite), [card, suite]),
+        ('a new card that names no suite is refused', [card], [suite], [card, suite],
+         None, names(), 'refused'),
+        ('a new card that names a suite the head does not hold is refused', [card], [suite], [card, suite],
+         None, names(other), 'refused'),
+        ('a new card binds no code, whatever it names', [card, code], [suite], [card, suite, code],
+         None, names(suite, code), 'refused'),
+        ('a card on main binds the code it names', [code], [card, suite], [card, suite, code],
+         names(suite, code), names(), [card, suite]),
+        ('a card on main keeps its named suite when the head names another', [card], [card, suite, other],
+         [card, suite, other], names(suite), names(other), [card, suite]),
+        ('a card on main cannot drop its named suite', [card, suite], [card, suite], [card],
+         names(suite), names(), 'refused'),
+        ("the commissioned brick's card on main binds new code in a folder it names", [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng/'), names(), [card, suite], b7),
+        ('and nothing beside that folder', [beside], [card, suite], [card, suite, beside],
+         names(suite, 'app/eng/'), names(), 'refused', b7),
+        ('a name without its closing slash is a file, never a folder', [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng'), names(), 'refused', b7),
+        ('a new card binds no folder either, commissioned or not', [card, inside], [suite], [card, suite, inside],
+         None, names(suite, 'app/eng/'), 'refused', b7),
+        ('with no commission a folder in a card on main is prose and binds nothing', [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng/'), names(), 'refused'),
+        ("nor does it bind under another brick's commission", [inside], [card, card8, suite],
+         [card, card8, suite, inside], only7, names(), 'refused', b8),
+    ]
+    bad = 0
+    for label, changed, before, after, protected, proposed, want, *commission in cases:
+        got = pick(changed, before, after, protected, proposed, *commission)
+        if got != want:
+            bad += 1
+            print('FAIL: %s: got %s, expected %s' % (label, got, want))
+    print('packet.py selftest: %d cases, %d failed' % (len(cases), bad))
+    return 1 if bad else 0
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--selftest']:
+        sys.exit(selftest())
     try:
         tmp = Path(sys.argv[1])
         if sys.argv[2:] == ['--finish']:
