@@ -45,7 +45,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 
 ## Juku defaults
 
-**Dhayan's clarification, 24 December 2026:** "every screen must be beautifully adapted according to the size of the device" and "the user could just plug in their personal agent easily". The device and agent defaults below apply to every product.
+**Dhayan's clarification, 24 December 2026** ([his words](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8050305114)): "every screen must be beautifully adapted according to the size of the device" and "the user could just plug in their personal agent easily". A product meets the device and agent defaults below from each screen or interface it next builds or reworks; a slice that changes neither owes no retrofit. [Loop step 4](../HOW-WE-BUILD.md#the-loop)'s phone and desktop journey is the floor these add to.
 
 Open each research brief with these defaults ([direction, 18 December 2026](https://github.com/Adonis80/Hemz-OS/issues/571#issuecomment-7839972006)). Record evidence, gaps and approved exceptions per product. A design obligation grants no activation or release.
 
