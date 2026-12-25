@@ -100,8 +100,10 @@ def evidence(changed, before, after, config, card, title, protected, proposed=No
             # from the head. It binds no code: only a card on main covers a path.
             tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", proposed(contract).decode()))
         add(tests, [contract])
-    # Unmapped product code needs a binding before it can be reviewed.
-    require(unbound <= (covered | required))
+    # Unmapped product code needs a binding before it can be reviewed: its own path, or
+    # its brick's folder, named with its closing slash by a card on main.
+    folders = tuple(c for c in covered if c.endswith('/'))
+    require(all(f in covered or f in required or f.startswith(folders) for f in unbound))
     require(required <= after)
     return sorted(required)
 
@@ -250,6 +252,7 @@ def finish(tmp):
 def selftest():
     """evidence() on made-up paths: what a card binds on main, and before it is there."""
     card, suite, other, code = 'goals/B7.md', 'hosting/test-old.mjs', 'hosting/test-new.mjs', 'app/x.js'
+    inside, beside = 'app/eng/x.js', 'app/engine.js'
     names = lambda *found: lambda path: ' '.join('`%s`' % f for f in found).encode()
     def pick(changed, before, after, protected, proposed):
         try:
@@ -271,6 +274,14 @@ def selftest():
          [card, suite, other], names(suite), names(other), [card, suite]),
         ('a card on main cannot drop its named suite', [card, suite], [card, suite], [card],
          names(suite), names(), 'refused'),
+        ('a card on main binds new code in a folder it names', [inside], [card, suite], [card, suite, inside],
+         names(suite, 'app/eng/'), names(), [card, suite]),
+        ('and nothing beside that folder', [beside], [card, suite], [card, suite, beside],
+         names(suite, 'app/eng/'), names(), 'refused'),
+        ('a name without its closing slash is a file, never a folder', [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng'), names(), 'refused'),
+        ('a new card binds no folder either', [card, inside], [suite], [card, suite, inside],
+         None, names(suite, 'app/eng/'), 'refused'),
     ]
     bad = 0
     for label, changed, before, after, protected, proposed, want in cases:
