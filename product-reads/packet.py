@@ -34,7 +34,7 @@ def brief(sources):
     return config, ('Protected review rules. Block violations.\n' + '\n'.join(lines) + '\n').encode()
 
 
-def evidence(changed, before, after, config, card, title, protected):
+def evidence(changed, before, after, config, card, title, protected, proposed=None):
     """Base and head both count. Removing a partner cannot opt a brick out."""
     paths = before | after
     required, ids, unbound = set(), set(), set()
@@ -95,6 +95,10 @@ def evidence(changed, before, after, config, card, title, protected):
             written = protected(contract).decode()
             covered.update(re.findall(r"`([\w./-]+)`", written))
             tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", written))
+        elif contract in after and proposed:
+            # A new card has no protected copy. The suites it names are its evidence, whole
+            # from the head. It binds no code: only a card on main covers a path.
+            tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", proposed(contract).decode()))
         add(tests, [contract])
     # Unmapped product code needs a binding before it can be reviewed.
     require(unbound <= (covered | required))
@@ -132,7 +136,7 @@ def prepare(tmp, main, head, selected):
     if len(diff) > 600000:
         raise Oversize(f'diff {len(diff)} > 600000 bytes')
     paths = evidence(files, set(before), set(after), config, q1, (tmp / 'title.txt').read_text(),
-                     lambda name: read(before, name))
+                     lambda name: read(before, name), lambda name: read(after, name))
     deferred = set(policy['defer'])
     notices = []
     # A protected server-only check can stand alone only for a literal refusal
@@ -243,7 +247,44 @@ def finish(tmp):
     dest.write_bytes(pages + extra)
 
 
+def selftest():
+    """evidence() on made-up paths: what a card binds on main, and before it is there."""
+    card, suite, other, code = 'goals/B7.md', 'hosting/test-old.mjs', 'hosting/test-new.mjs', 'app/x.js'
+    names = lambda *found: lambda path: ' '.join('`%s`' % f for f in found).encode()
+    def pick(changed, before, after, protected, proposed):
+        try:
+            return evidence(changed, set(before), set(after), {'lanes': {}}, {}, 'B7 card', protected, proposed)
+        except ValueError:
+            return 'refused'
+    cases = [
+        ('a new card is read with the suites it names', [card], [suite], [card, suite],
+         None, names(suite), [card, suite]),
+        ('a new card that names no suite is refused', [card], [suite], [card, suite],
+         None, names(), 'refused'),
+        ('a new card that names a suite the head does not hold is refused', [card], [suite], [card, suite],
+         None, names(other), 'refused'),
+        ('a new card binds no code, whatever it names', [card, code], [suite], [card, suite, code],
+         None, names(suite, code), 'refused'),
+        ('a card on main binds the code it names', [code], [card, suite], [card, suite, code],
+         names(suite, code), names(), [card, suite]),
+        ('a card on main keeps its named suite when the head names another', [card], [card, suite, other],
+         [card, suite, other], names(suite), names(other), [card, suite]),
+        ('a card on main cannot drop its named suite', [card, suite], [card, suite], [card],
+         names(suite), names(), 'refused'),
+    ]
+    bad = 0
+    for label, changed, before, after, protected, proposed, want in cases:
+        got = pick(changed, before, after, protected, proposed)
+        if got != want:
+            bad += 1
+            print('FAIL: %s: got %s, expected %s' % (label, got, want))
+    print('packet.py selftest: %d cases, %d failed' % (len(cases), bad))
+    return 1 if bad else 0
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--selftest']:
+        sys.exit(selftest())
     try:
         tmp = Path(sys.argv[1])
         if sys.argv[2:] == ['--finish']:

@@ -242,6 +242,9 @@ python3 -I board/build.py --selftest || { echo "FAIL: board/build.py no longer r
 # product's own check and the three kinds of not read, run on made-up cases and on
 # the real README, since a README edit that breaks the list would stop every read.
 python3 -I product-reads/reads.py --selftest || { echo "FAIL: product-reads/reads.py no longer refuses what decision 0013 says it must — see the case above."; fail=1; }
+# The Hemz packet's evidence rule: what a card binds once it is on main, and what a
+# new card is read with before it is there, run on made-up paths.
+python3 -I product-reads/packet.py --selftest || { echo "FAIL: product-reads/packet.py no longer picks a card's evidence as its cases say — see the case above."; fail=1; }
 # The asker and the setup script, each run against a GitHub kept in memory, and the
 # starter kit's own gate, which a new product runs as `verify`.
 python3 -I product-reads/ask.py --selftest || { echo "FAIL: product-reads/ask.py asks for what it should not, or leaves what it should ask for — see the case above."; fail=1; }
