@@ -38,7 +38,7 @@ def evidence(changed, before, after, config, card, title, protected, proposed=No
     """Base and head both count. Removing a partner cannot opt a brick out."""
     paths = before | after
     required, ids, unbound = set(), set(), set()
-    covered = set()
+    covered, folders = set(), set()
     def add(test, contract):
         require(test and contract)
         required.update(test)
@@ -95,15 +95,19 @@ def evidence(changed, before, after, config, card, title, protected, proposed=No
             written = protected(contract).decode()
             covered.update(re.findall(r"`([\w./-]+)`", written))
             tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", written))
+            if active and number == active['id']:
+                # A folder is a standing grant, so only the brick the commission on main
+                # approves may name one. In every other card a folder stays prose: inert.
+                folders.update(c for c in re.findall(r"`([\w./-]+/)`", written)
+                               if '..' not in c and not c.startswith(('/', '.')))
         elif contract in after and proposed:
             # A new card has no protected copy. The suites it names are its evidence, whole
             # from the head. It binds no code: only a card on main covers a path.
             tests.update(re.findall(r"`(hosting/test-[\w.-]+\.mjs)`", proposed(contract).decode()))
         add(tests, [contract])
     # Unmapped product code needs a binding before it can be reviewed: its own path, or
-    # its brick's folder, named with its closing slash by a card on main.
-    folders = tuple(c for c in covered if c.endswith('/'))
-    require(all(f in covered or f in required or f.startswith(folders) for f in unbound))
+    # the commissioned brick's folder, named with its closing slash by its card on main.
+    require(all(f in covered or f in required or f.startswith(tuple(folders)) for f in unbound))
     require(required <= after)
     return sorted(required)
 
@@ -254,9 +258,11 @@ def selftest():
     card, suite, other, code = 'goals/B7.md', 'hosting/test-old.mjs', 'hosting/test-new.mjs', 'app/x.js'
     inside, beside = 'app/eng/x.js', 'app/engine.js'
     names = lambda *found: lambda path: ' '.join('`%s`' % f for f in found).encode()
-    def pick(changed, before, after, protected, proposed):
+    b7, b8, card8 = {'approved': {'id': 'B7', 'tests': [suite]}}, {'approved': {'id': 'B8', 'tests': [suite]}}, 'goals/B8.md'
+    only7 = lambda path: names(suite, 'app/eng/')(path) if path == card else b''
+    def pick(changed, before, after, protected, proposed, commission=None):
         try:
-            return evidence(changed, set(before), set(after), {'lanes': {}}, {}, 'B7 card', protected, proposed)
+            return evidence(changed, set(before), set(after), {'lanes': {}}, commission or {}, 'B7 card', protected, proposed)
         except ValueError:
             return 'refused'
     cases = [
@@ -274,18 +280,22 @@ def selftest():
          [card, suite, other], names(suite), names(other), [card, suite]),
         ('a card on main cannot drop its named suite', [card, suite], [card, suite], [card],
          names(suite), names(), 'refused'),
-        ('a card on main binds new code in a folder it names', [inside], [card, suite], [card, suite, inside],
-         names(suite, 'app/eng/'), names(), [card, suite]),
+        ("the commissioned brick's card on main binds new code in a folder it names", [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng/'), names(), [card, suite], b7),
         ('and nothing beside that folder', [beside], [card, suite], [card, suite, beside],
-         names(suite, 'app/eng/'), names(), 'refused'),
+         names(suite, 'app/eng/'), names(), 'refused', b7),
         ('a name without its closing slash is a file, never a folder', [inside], [card, suite],
-         [card, suite, inside], names(suite, 'app/eng'), names(), 'refused'),
-        ('a new card binds no folder either', [card, inside], [suite], [card, suite, inside],
-         None, names(suite, 'app/eng/'), 'refused'),
+         [card, suite, inside], names(suite, 'app/eng'), names(), 'refused', b7),
+        ('a new card binds no folder either, commissioned or not', [card, inside], [suite], [card, suite, inside],
+         None, names(suite, 'app/eng/'), 'refused', b7),
+        ('with no commission a folder in a card on main is prose and binds nothing', [inside], [card, suite],
+         [card, suite, inside], names(suite, 'app/eng/'), names(), 'refused'),
+        ("nor does it bind under another brick's commission", [inside], [card, card8, suite],
+         [card, card8, suite, inside], only7, names(), 'refused', b8),
     ]
     bad = 0
-    for label, changed, before, after, protected, proposed, want in cases:
-        got = pick(changed, before, after, protected, proposed)
+    for label, changed, before, after, protected, proposed, want, *commission in cases:
+        got = pick(changed, before, after, protected, proposed, *commission)
         if got != want:
             bad += 1
             print('FAIL: %s: got %s, expected %s' % (label, got, want))
