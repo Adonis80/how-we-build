@@ -3,13 +3,20 @@
 
     resolve.py REGISTRY ROLE          every field, one `key=value` a line
     resolve.py REGISTRY ROLE FIELD    that field alone
+    resolve.py REGISTRY ROLE FIELD N  that field on the role's Nth route (1 is its own model)
     resolve.py REGISTRY --switch ROLE MODEL CURRENT_REVISION AUTHOR_MODEL [OTHER_AUTHOR_MODEL ...]
     resolve.py REGISTRY --check       the registry checked whole; ok, or why not
 
 Fields: role, kind, model, name, provider, interface, base_url, credential,
-effort, effort_checked, fallback, app, picker, assignment, proved, version.
+effort, effort_checked, fallback, app, picker, assignment, proved, routes, version.
 `fallback` is the role to read on when this one does not answer, or empty:
 never a model, so a switch is still one edit.
+
+A reviewer role may name ordered routes (his order, 26 December 2026): its own
+`model` first, then each {provider, model} in its `then` list. `routes` is how
+many there are. Every route is held to the same approved list, status and
+effort as the first, so a later route is never a weaker reader; each provider
+is named once, so one read never spends a provider twice over.
 
 A role is one of two kinds (decision 0015). `callable`, the default, is called
 through an interface with a credential. `conversation` is a seat held in a chat
@@ -41,7 +48,7 @@ STATUSES = ("candidate", "canary", "active", "fallback", "deprecated", "blocked"
 # it from the tool it calls through.
 FUNDINGS = ("cash", "credit", "plan")
 FIELDS = ("role", "kind", "model", "name", "provider", "interface", "base_url", "credential", "effort",
-          "effort_checked", "fallback", "app", "picker", "assignment", "proved", "version")
+          "effort_checked", "fallback", "app", "picker", "assignment", "proved", "routes", "version")
 # A role name is the only thing another file may say, so it is a plain word.
 ROLE_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -67,6 +74,34 @@ def _entry(reg, name):
 
 
 REVIEW_ROLES = {"reviewer-main": "max", "reviewer-risky": "high"}
+# The seats that write what a reviewer reads: no reviewer route may resolve to
+# the model that holds one, whichever provider serves it.
+AUTHOR_ROLES = ("lead-session", "coder-fast", "coder-max", "frontend-fast", "frontend-max")
+
+
+def routes(reg, role, entry):
+    """The role's routes in order, each {provider, model}; the first is its own model."""
+    models = reg.get("models") or {}
+    first = entry.get("model")
+    out = [{"provider": entry.get("provider") or (models.get(first) or {}).get("provider"), "model": first}]
+    then = entry.get("then")
+    if (then is not None or "provider" in entry) and role not in REVIEW_ROLES:
+        raise Unresolved("%s names routes; only a reviewer role may" % role)
+    if then is None:
+        then = []
+    if not isinstance(then, list) or any(not isinstance(r, dict) or set(r) != {"provider", "model"} for r in then):
+        raise Unresolved("%s's routes are not a list of {provider, model}" % role)
+    out += then
+    if role in REVIEW_ROLES:
+        providers = reg.get("providers") or {}
+        for r in out:
+            own = (models.get(r["model"]) or {}).get("provider") if isinstance(r["model"], str) else None
+            if not isinstance(r["provider"], str) or r["provider"] not in providers or own not in providers \
+                    or providers[r["provider"]].get("interface") != providers[own].get("interface"):
+                raise Unresolved("%s's route %r cannot serve its model" % (role, r["provider"]))
+        if len({r["provider"] for r in out}) != len(out):
+            raise Unresolved("%s names one provider twice in its routes" % role)
+    return out
 
 
 def validate_assignment(reg, role, entry, model):
@@ -93,6 +128,9 @@ def switch(reg, role, target, expected, authors):
         raise Unresolved("unchanged or unapproved reviewer")
     # Picker and callable IDs may be different names for the same model.
     identity = reg["models"][target].get("name")
+    later = [reg["models"][r["model"]].get("name") for r in routes(reg, role, reg["roles"][role])[1:]]
+    if any(reg["models"].get(a, {}).get("name") in later for a in authors):
+        raise Unresolved("a later route is a contributor's model")
     if (not authors or not identity or any(a not in reg["models"] or
             reg["models"][a].get("name") in (None, "", identity) for a in authors)):
         raise Unresolved("missing, unknown or conflicting contributor")
@@ -111,8 +149,8 @@ def switch(reg, role, target, expected, authors):
     return proposed
 
 
-def resolve(reg, name):
-    """Every field of role `name`, as a dict of strings."""
+def resolve(reg, name, route=1):
+    """Every field of role `name` on its `route`th route, as a dict of strings."""
     role, entry = _entry(reg, name)
     # THE KIND, CHECKED FIRST AND NEVER GUESSED (decision 0015): an unknown kind
     # is refused, never read as a conversation, so a typo cannot quietly turn a
@@ -120,6 +158,10 @@ def resolve(reg, name):
     kind = entry.get("kind", "callable")
     if kind not in KINDS:
         raise Unresolved("%s has kind %r; a role is %s" % (role, kind, " or ".join(KINDS)))
+    ways = routes(reg, role, entry)
+    if type(route) is not int or not 1 <= route <= len(ways):
+        raise Unresolved("%s has no route %r" % (role, route))
+    entry = dict(entry, **ways[route - 1])
     model_id = entry.get("model")
     model = (reg.get("models") or {}).get(model_id)
     if not isinstance(model, dict):
@@ -134,7 +176,7 @@ def resolve(reg, name):
     if model.get("app"):
         raise Unresolved("%s is a callable role on %s, a chat app's model: an app route has no interface "
                          "to call" % (role, model_id))
-    provider_name = model.get("provider")
+    provider_name = entry["provider"]
     provider = (reg.get("providers") or {}).get(provider_name)
     if not isinstance(provider, dict):
         raise Unresolved("%s is served by %r, which the registry does not list" % (model_id, provider_name))
@@ -164,7 +206,7 @@ def resolve(reg, name):
         "interface": interface, "base_url": provider.get("base_url", ""),
         "credential": provider["credential"], "effort": effort,
         "effort_checked": "yes" if efforts is not None else "no", "fallback": fallback,
-        "app": "", "picker": "", "assignment": "", "proved": "",
+        "app": "", "picker": "", "assignment": "", "proved": "", "routes": str(len(ways)),
         "version": str(reg.get("version", "")),
     }
     return _lines(role, got)
@@ -205,7 +247,7 @@ def _conversation(reg, role, entry, model_id, model):
         "role": role, "kind": "conversation", "model": model_id, "name": model.get("name", ""),
         "provider": "", "interface": "", "base_url": "", "credential": "", "effort": effort,
         "effort_checked": "yes", "fallback": "", "app": app, "picker": picker,
-        "assignment": assignment, "proved": proved or "", "version": str(reg.get("version", "")),
+        "assignment": assignment, "proved": proved or "", "routes": "0", "version": str(reg.get("version", "")),
     })
 
 
@@ -274,6 +316,14 @@ def check(reg):
         try:
             resolve(reg, name)
             entry = reg["roles"][name]
+            for n in range(2, len(routes(reg, name, entry)) + 1):
+                resolve(reg, name, n)
+            if name in REVIEW_ROLES:
+                called = lambda m: ((reg.get("models") or {}).get(m) or {}).get("name")
+                writers = {called((reg["roles"].get(a) or {}).get("model")) for a in AUTHOR_ROLES} - {None}
+                for r in routes(reg, name, entry):
+                    if not called(r["model"]) or called(r["model"]) in writers:
+                        faults.append("%s has a route on a model that writes what it reads" % name)
             if isinstance(entry.get("fallback"), dict):
                 resolve(reg, entry["fallback"])
         except Unresolved as e:
@@ -310,7 +360,7 @@ def main(argv):
             return 1
         sys.stdout.write(updated)
         return 0
-    if len(argv) not in (3, 4):
+    if len(argv) not in (3, 4, 5) or len(argv) == 5 and not re.fullmatch(r"[1-9][0-9]?", argv[4]):
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
     try:
@@ -327,11 +377,11 @@ def main(argv):
                   % (len(reg.get("roles") or {}), len(reg.get("models") or {})))
         return 1 if faults else 0
     try:
-        got = resolve(reg, argv[2])
+        got = resolve(reg, argv[2], int(argv[4]) if len(argv) == 5 else 1)
     except Unresolved as e:
         print("unresolved: %s" % e, file=sys.stderr)
         return 1
-    if len(argv) == 4:
+    if len(argv) >= 4:
         if argv[3] not in FIELDS:
             print("no field %r; the fields are %s" % (argv[3], ", ".join(FIELDS)), file=sys.stderr)
             return 2
