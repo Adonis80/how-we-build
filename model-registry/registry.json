@@ -1,6 +1,6 @@
 {
-  "about": "The one place a model is named (decision 0008, issue #103, on the 18 September consensus in juku-library/). Every other file asks for a role. How to ask, inspect and switch: library/model-registry.md. A switch is one edit to this file, reviewed like any other change to the gate, unless the pinned reviewer tool does not know the new model: then the pin moves in both reviewers too, proved first on a full-size read (#130). The reviewer roles are decision 0008's own assignment, except that no reader is the lead's own model, and since the bake-off of 9 October 2026 (his ask that day) reviewer-main is GLM 5.3 Flash at max. reviewer-risky is whichever model approved_reviewers lists for it and its role names, read at high and paid from the Console API credit, never from a subscription: his ruling of 23 December 2026, that the gate reads approved reviewer roles from this file, that no one model is a permanent dependency, and that a model is replaced here without rewriting the gate. That ruling retires decision 0019's assignment of 9 October 2026 for this role; his rulings that no reader is the lead's own model and that nothing stands behind a reviewer stand. Nothing stands behind either reviewer: when one does not answer, the commit stays unread, the Chairman is told at once, and the work is to find why the connection was lost and fix it. reviewer-main's effort is the Chairman's ruling of 28 September 2026, every read at max. The max-subagent role is what every product's max subagent file is set to, his ruling of the same day (library/max-subagent.md). The conversation roles (decision 0015) are held in a chat app, never called: kind conversation, an app and a picker label in place of a provider and a credential, and the assignment recorded apart from its proof (status assigned until that seat is read back; proved names the evidence). No caller sends one a request. The session seats, lead-session and assistant (his ruling of 18 November 2026, library/session-changeover.md, An assistant relays), are a working cloud session's model, set when the session is started: no caller calls them, and .claude/size.py reads the assistant's to refuse that session a write to a repository.",
-  "version": "2026-12-26.1",
+  "about": "The one place a model is named (decision 0008, issue #103, on the 18 September consensus in juku-library/). Every other file asks for a role. How to ask, inspect and switch: library/model-registry.md. A switch is one edit to this file, reviewed like any other change to the gate, unless the pinned reviewer tool does not know the new model: then the pin moves in both reviewers too, proved first on a full-size read (#130). The reviewer roles are decision 0008's own assignment, except that no reader is the lead's own model, and since the bake-off of 9 October 2026 (his ask that day) reviewer-main is GLM 5.3 Flash at max. reviewer-risky is whichever model approved_reviewers lists for it and its role names, read at high, on the routes its role names in order, the Console API credit first (his order of 26 December 2026: \"The rulebook should not be locked into one reviewer.\"). His ruling of 23 December 2026, that the gate reads approved reviewer roles from this file, that no one model is a permanent dependency, and that a model is replaced here without rewriting the gate, retires decision 0019's assignment of 9 October 2026 for this role; his ruling that no reader is the lead's own model stands. No other role stands behind either reviewer: when none of its routes answers, the commit stays unread, the Chairman is told at once, and the work is to find why the connection was lost and fix it. reviewer-main's effort is the Chairman's ruling of 28 September 2026, every read at max. The max-subagent role is what every product's max subagent file is set to, his ruling of the same day (library/max-subagent.md). The conversation roles (decision 0015) are held in a chat app, never called: kind conversation, an app and a picker label in place of a provider and a credential, and the assignment recorded apart from its proof (status assigned until that seat is read back; proved names the evidence). No caller sends one a request. The session seats, lead-session and assistant (his ruling of 18 November 2026, library/session-changeover.md, An assistant relays), are a working cloud session's model, set when the session is started: no caller calls them, and .claude/size.py reads the assistant's to refuse that session a write to a repository.",
+  "version": "2026-12-26.2",
   "reviewed": "2026-09-25",
   "decision": "https://github.com/Adonis80/how-we-build/issues/103",
   "providers": {
@@ -9,13 +9,13 @@
       "credential": "ANTHROPIC_API_KEY",
       "funding": "credit",
       "funding_expires": "2026-12-30",
-      "note": "Called through the Claude Code tool pinned in the reviewer workflows, with the Console API key the reviewer environment holds as the secret ANTHROPIC_CONSOLE_API_KEY and gives the tool as ANTHROPIC_API_KEY: paid from the API credit, never from a subscription token (his ruling, 23 December 2026)."
+      "note": "Called through the Claude Code tool pinned in the reviewer workflows, with the Console API key the reviewer environment holds as the secret ANTHROPIC_CONSOLE_API_KEY and gives the tool as ANTHROPIC_API_KEY: paid from the API credit."
     },
     "anthropic-plan": {
       "interface": "claude-code",
       "credential": "CLAUDE_CODE_OAUTH_TOKEN",
       "funding": "plan",
-      "note": "The same pinned tool on a Claude subscription's allowance, held as the secret CLAUDE_CODE_OAUTH_TOKEN. No model names it today: a model is moved here by changing its `provider`, when the Console credit is spent or lapsed and he chooses the plan (his ruling, 23 December 2026)."
+      "note": "The same pinned tool on a Claude subscription's allowance, held as the secret CLAUDE_CODE_OAUTH_TOKEN. reviewer-risky names it as its second route, after the Console credit and before OpenRouter's cash (his order, 26 December 2026)."
     },
     "openrouter": {
       "interface": "openai-compatible",
@@ -108,6 +108,23 @@
       "efforts": ["low", "medium", "high", "xhigh", "max"],
       "checked": "2026-09-25",
       "source": "The reviewer every read ran on from 18 to 25 September 2026 (review-gate.py's REVIEWER_MODEL until decision 0008)"
+    },
+    "anthropic/claude-sonnet-5": {
+      "name": "Claude Sonnet 5",
+      "provider": "openrouter",
+      "open_weight": false,
+      "status": "active",
+      "efforts": ["low", "medium", "high"],
+      "context_tokens": 1000000,
+      "price_usd_per_million": {
+        "input": 2.0,
+        "output": 10.0
+      },
+      "max_output_tokens": 64000,
+      "limits_note": "The price is the list price of all five of its endpoints. They write up to 128,000 tokens; 64,000 is the ceiling held here, near twice the longest risky read on record (33,723, on #465).",
+      "note": "The same model as claude-sonnet-5, reached through OpenRouter: reviewer-risky's last route, when the Console credit and the Claude subscription are both out, not another reader. Not yet called through this registry; the canary after the merge that lists it is its first call if both are out.",
+      "checked": "2026-12-26",
+      "source": "https://openrouter.ai/api/v1/models and https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5/endpoints, read on 26 December 2026"
     },
     "claude-sonnet-5-5": {
       "name": "Claude Sonnet 5.5",
@@ -262,14 +279,15 @@
       ]
     }
   },
-  "review_revision": 3,
+  "review_revision": 4,
   "approved_reviewers": {
     "reviewer-main": [
       "z-ai/glm-5.3-flash"
     ],
     "reviewer-risky": [
       "claude-sonnet-5-5",
-      "claude-sonnet-5"
+      "claude-sonnet-5",
+      "anthropic/claude-sonnet-5"
     ]
   },
   "roles": {
@@ -280,10 +298,15 @@
       "use": "Reads every ordinary change: pages and ordinary code (decision 0008, rule 2), on GLM 5.3 Flash since the bake-off of 9 October 2026 (his ask that day: \"find the most capable model for price and performance\"; the cheapest arm that caught every defect GLM 5.3 caught, with no more false blockers; the scores are on the pull request that switched it). Nothing stands behind it: if it does not answer, the commit stays unread and the Chairman is told."
     },
     "reviewer-risky": {
+      "provider": "anthropic",
       "model": "claude-sonnet-5",
+      "then": [
+        {"provider": "anthropic-plan", "model": "claude-sonnet-5"},
+        {"provider": "openrouter", "model": "anthropic/claude-sonnet-5"}
+      ],
       "effort": "high",
       "fallback": null,
-      "use": "Reads every change in a risky class (decision 0008, rule 1), as a selection like every read since decision 0018, at high, on the model named here from approved_reviewers, through the pinned Claude Code tool with the Console API key, so it spends the API credit and neither the subscription nor review cash (his ruling of 23 December 2026, which retires decision 0019's assignment). Claude Sonnet 5 holds it since 25 December 2026, the second model on its approved list: coder-max took Claude Sonnet 5.5 on 24 December, and a risky change a builder wrote is never read by the builder's own model. Claude Sonnet 5.5 held it from 23 December until then. Claude Sonnet 5's first read in this role is the first risky read after the switch; until that read answers, the assignment is not proved on the reviewer environment's key. Rare still holds: the risky list is the six classes and decision 0008's two prerequisites, and nothing else (review-gate.py, RISK_ARMS). A blocking finding the CTO disputes goes to the Chairman, never into a third round. Nothing stands behind it: if it does not answer, the commit stays unread and the Chairman is told."
+      "use": "Reads every change in a risky class (decision 0008, rule 1), as a selection like every read since decision 0018, at high, on the model named here from approved_reviewers, on the routes named here, in order: the Console API credit first, then the Claude subscription, then OpenRouter under the weekly cash limit, last (his order of 26 December 2026, which replaces the credit-only half of his ruling of 23 December). The next route is asked only when one was out before any model answered; reordering or replacing a route is an edit to `model`, `provider` and `then`. Claude Sonnet 5 holds it since 25 December 2026, the second model on its approved list: coder-max took Claude Sonnet 5.5 on 24 December, and a risky change a builder wrote is never read by the builder's own model. Claude Sonnet 5.5 held it from 23 December until then. Claude Sonnet 5's first read in this role is the first risky read after the switch; until that read answers, the assignment is not proved on the reviewer environment's key. Rare still holds: the risky list is the six classes and decision 0008's two prerequisites, and nothing else (review-gate.py, RISK_ARMS). A blocking finding the CTO disputes goes to the Chairman, never into a third round. No other role stands behind it: if no route answers, the commit stays unread and the Chairman is told."
     },
     "reviewer-frontend": {
       "model": "moonshotai/kimi-k3",

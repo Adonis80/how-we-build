@@ -1127,6 +1127,11 @@ jobs:
               # when the job's ledger shows no request sent, which reads.py reads as
               # a refusal that may be asked again without `again`.
               echo "budget refused$(python3 "${reg:-.}/ask.py" record unsent "${ledger:-}" 2> /dev/null && echo ", nothing spent"): $(jq -r '.result // empty' "$out" 2>/dev/null | sed 's/^budget refused: //' | tr -d '\r\n' | cut -c1-240); the slice parks"
+            elif [ "$rc" -eq 0 ] && [ "$sub" = malformed ]; then
+              # The rule the answer broke, in the caller's fixed words (ask.py,
+              # misfit), never the answer; before the guesses below, so a stray
+              # word on stderr cannot hide it.
+              echo "the read answered 'malformed': $(jq -r '.result // empty' "$out" 2>/dev/null | tr -d '\r\n' | cut -c1-120)"
             elif grep -qiE 'prompt is too long|context.{0,20}(length|window)' <<< "$said"; then
               echo "the change and its pages were too long for one read"
             elif grep -qiE 'rate.?limit|overloaded|\b429\b|\b529\b' <<< "$said"; then
@@ -1160,7 +1165,9 @@ jobs:
           left=$(( STARTED + limit * 60 - $(date +%s) ))
           [ "$left" -ge 60 ] || fail "no time was left to read before minute $limit of the job"
           # One read by one role, review.yml's `ask()` with this file's paths.
-          role=$ROLE model=unknown effort=$EFFORT
+          # `route` is which of the role's routes is asked: its own model first,
+          # then each the registry names after it, in order.
+          role=$ROLE model=unknown effort=$EFFORT route=1 provider=unknown
           # One record per attempt, review.yml's ledger with this file's path
           # (decision 0014, A). A product's read is on the plan alone.
           ledger="$t/attempts.jsonl"
@@ -1178,39 +1185,39 @@ jobs:
           }
           ask() {
             role=$1
-            { m=$(resolve "$role" model) && i=$(resolve "$role" interface) && e=$(resolve "$role" effort); } \
+            { m=$(resolve "$role" model "${route:-1}") && i=$(resolve "$role" interface "${route:-1}") && e=$(resolve "$role" effort "${route:-1}") && p=$(resolve "$role" provider "${route:-1}"); } \
               || { model=unknown effort=unknown; printf '{"is_error":true,"subtype":"unresolved"}\n' > "$out"; : > "$err"; return 2; }
-            model=$m interface=$i effort=$e
+            model=$m interface=$i effort=$e provider=$p
             # A conversation role is a seat in a chat app, never called (decision
             # 0015): refused here, before any record, request or spend.
             case "$(resolve "$role" kind)" in callable) ;; *) printf '{"is_error":true,"subtype":"conversation_role"}\n' > "$out"; : > "$err"; return 2 ;; esac
             case "$effort" in max|high) ;; *) printf '{"is_error":true,"subtype":"no_effort"}\n' > "$out"; : > "$err"; return 2 ;; esac
-            echo "reading as $role: $model at effort $effort, for at most $2 s"
+            echo "reading as $role, route ${route:-1}: $model at effort $effort, for at most $2 s"
             local r=0 n=""
             case "$interface" in
               claude-code)
                 # THE KEY IS THE ONE THE REGISTRY NAMES, AND THE TOOL IS GIVEN NO OTHER
                 # (his ruling, 23 December 2026: funding routes are swapped in the
                 # registry, never silently). The provider's `credential` says which of
-                # the two keys this tool takes; the other is dropped from the job, which
-                # reads one role through one route, so a read cannot fall through to a
-                # route nobody chose. And a
+                # the two keys this tool takes; the other is kept from the tool's own
+                # environment, so a read never reaches a route by a key left lying: the
+                # next route is asked only by `next_route` below, by name. And a
                 # read whose funding is not a live credit or a plan's allowance is
                 # refused before it is sent: a lapsed credit is paid use, and this
                 # route has no cash check to admit it.
-                local cred; cred=$(resolve "$role" credential) || cred=""
+                local cred drop=""; cred=$(resolve "$role" credential "${route:-1}") || cred=""
                 case "$cred" in
-                  ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;
-                  CLAUDE_CODE_OAUTH_TOKEN) unset ANTHROPIC_API_KEY ;;
+                  ANTHROPIC_API_KEY) drop=CLAUDE_CODE_OAUTH_TOKEN ;;
+                  CLAUDE_CODE_OAUTH_TOKEN) drop=ANTHROPIC_API_KEY ;;
                   *) cred=NO_SUCH_KEY ;;
                 esac
                 [ -n "${!cred:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
-                case "$(python3 "$reg/ask.py" billing "$model" "$interface")" in
+                case "$(python3 "$reg/ask.py" billing "$model" "$interface" "$provider")" in
                   credit|plan) ;;
                   *) printf '{"is_error":true,"subtype":"budget_refused"}\n' > "$out"; : > "$err"; return 2 ;;
                 esac
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
-                timeout --kill-after=60s "${2}s" claude -p \
+                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
+                timeout --kill-after=60s "${2}s" env -u "$drop" claude -p \
                   --model "$model" \
                   --effort "$effort" \
                   --tools "" \
@@ -1228,8 +1235,8 @@ jobs:
                 # ruling, 6 October 2026: "remove this rule where Anthropic is the
                 # only provider that is allowed the products private code"). The
                 # spending check runs inside the caller, before its request.
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
-                ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" \
+                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
+                ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" READ_ROUTE="${route:-1}" \
                   timeout --kill-after=60s "${2}s" python3 "$reg/ask.py" "$reg/registry.json" "$role" "$t/system.txt" "$schema" "$2" \
                   < "$t/prompt.txt" > "$out" 2> "$err" || r=$? ;;
               *) printf '{"is_error":true,"subtype":"no_interface"}\n' > "$out"; : > "$err"; return 2 ;;
@@ -1260,8 +1267,29 @@ jobs:
           began=$(date +%s)
           # One review, with one reserved second call: an empty answer OR a
           # pure request for complete missing evidence, never both.
-          rc=0
-          ask "$ROLE" "$left" || rc=$?
+          # THE NEXT ROUTE, ONLY WHEN THIS ONE WAS OUT (his order, 26 December
+          # 2026: the credit first, and never one provider waited on). The
+          # registry gives the order; the caller says whether the route was out
+          # before any model answered. An answer of any kind, a malformed one, a
+          # timeout, a lost connection or no time left ends the walk, so no read
+          # is paid for twice and no
+          # second reader is asked because of what the first one said, and the
+          # recovery call below stays with the route that answered.
+          next_route() {
+            local n
+            n=$(resolve "$ROLE" routes 2>/dev/null) || n=1
+            [ "${route:-1}" -lt "${n:-1}" ] || return 1
+            python3 "$reg/ask.py" unavailable "$rc" "$out" "$err" || return 1
+            left=$(( STARTED + limit * 60 - $(date +%s) ))
+            [ "$left" -ge 60 ] || return 1
+            route=$((${route:-1} + 1))
+            echo "that route was out; asking route $route of $n"
+          }
+          while :; do
+            rc=0
+            ask "$ROLE" "$left" || rc=$?
+            if [ "$rc" -eq 0 ] || ! next_route; then break; fi
+          done
           [ "$rc" -ne 0 ] || derive
           verdict_of() { jq -r '.result // empty' "$out" 2>/dev/null | jq -r '.verdict // empty' 2>/dev/null || true; }
           subtype_of() { jq -r '.subtype // empty' "$out" 2>/dev/null || true; }
@@ -1308,7 +1336,7 @@ jobs:
           tin=$(jq -r '[.usage.input_tokens, .usage.cache_creation_input_tokens, .usage.cache_read_input_tokens] | map(numbers) | if length > 0 then add else "unknown" end' "$usage_out" 2>/dev/null || echo unknown)
           tout=$(jq -r '.usage.output_tokens | numbers' "$usage_out" 2>/dev/null || true)
           cost=$(jq -r '.total_cost_usd | numbers' "$usage_out" 2>/dev/null || true)
-          spend="class $CLASS, role $role, model $model, effort $effort, $read_bytes bytes and $tin tokens in, ${tout:-unknown} tokens out, cost ${cost:-unknown} USD, $((took / 60)) min $((took % 60)) s"
+          spend="class $CLASS, role $role, model $model, effort $effort, $read_bytes bytes and $tin tokens in, ${tout:-unknown} tokens out, cost ${cost:-unknown} USD, $((took / 60)) min $((took % 60)) s; route ${route:-1}, ${provider:-unknown}"
           # Every attempt and the pages read, as review.yml's spend line says them.
           spend="$spend; pages $(wc -c < "$t/pages.txt" 2>/dev/null || echo unknown) bytes; $(python3 "$reg/ask.py" record summary "$ledger" 2>/dev/null || echo "attempts: unknown")"
           # A read of only what changed says so on its verdict, so a green cleared on part of a

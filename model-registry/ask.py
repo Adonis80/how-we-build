@@ -6,8 +6,9 @@
     ask.py incomplete ANSWER_FILE
     ask.py request ANSWER_FILE                          prints requested names, one a line; `?` for an unavailable name
     ask.py supplement ANSWER ROOT HEAD PROMPT SYSTEM [RULEBOOK]
-    ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
-    ask.py billing MODEL INTERFACE                      prints cash, credit, plan or unknown
+    ask.py record open LEDGER ROLE MODEL INTERFACE [PROVIDER]   prints the attempt's id
+    ask.py billing MODEL INTERFACE [PROVIDER]           prints cash, credit, plan or unknown
+    ask.py unavailable EXIT ANSWER_FILE ERR_FILE        exit 0 when the route was out and no model answered
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
     ask.py record unsent LEDGER                         exit 0 when the job sent no request at all
@@ -53,7 +54,8 @@ with nothing beside it but fences. The job's summary gets the answer's shape.
 A READ THAT NEEDS MORE SAYS SO (decision 0014, F(2)). A finding of severity
 `needs-context` names the files the read was not given. With no blocking
 finding beside it, the verdict is `needs-context`, and its `needs` keep every
-file asked for. Only a pure request can continue once with every unit supplied.
+file asked for. One naming no file, because what it lacks cannot be fetched, is
+kept there in its own words and can only end as an incomplete read. Only a pure request can continue once with every unit supplied.
 `ask.py incomplete FILE` turns any remaining shortfall into a refusal,
 "incomplete read: needed X", so a clean answer never stands on a request the
 reader says was not met. A real blocking finding always speaks first.
@@ -91,6 +93,7 @@ until a shape line shows it, so #115 is not closed by this file.
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -240,7 +243,10 @@ def needed(findings):
     """
     out = []
     for f in findings:
-        for p in _files(f):
+        # A finding that names no file asks for something all the same: kept in
+        # its own words, whose spaces no fetchable path holds, so `supplement`
+        # refuses the whole request and the read is signed incomplete.
+        for p in _files(f) or ["(no file named) " + _cut(" ".join(str(f.get("text")).split()), 300)]:
             p = p.strip()
             if p not in out:
                 out.append(p)
@@ -290,6 +296,40 @@ def kept_refusal(found, prose, cut, content):
                 **({"review": _cut(review, REVIEW_CAP)} if review else {}))
 
 
+def misfit(found):
+    """Which rule of the schema the answers break, or None when they keep every one.
+
+    Fixed words, never the model's: the reason goes on a public check run. And no
+    number, nor a word the workflow's why() reads as a provider's own refusal.
+    """
+    for a in found:
+        if not isinstance(a.get("findings"), list):
+            return "findings is not a list"
+        if "review" not in a:
+            return "missing field review"
+        if not isinstance(a["review"], str):
+            return "review is not text"
+    for f in (f for a in found for f in _listed(a)):
+        if not isinstance(f, dict):
+            return "a finding is not an object"
+        if "severity" not in f:
+            return "missing field severity"
+        if severity(f) not in SEVERITIES:
+            return "unknown severity"
+        if "text" not in f:
+            return "missing field text"
+        if not str(f["text"] or "").strip():
+            return "blank finding text"
+        # No files at all is an honest shortfall (needed() keeps it); a list that
+        # cannot be read as names is not.
+        if severity(f) == "needs-context" and "files" in f:
+            if not isinstance(f["files"], list):
+                return "needs-context files is not a list"
+            if any(not isinstance(p, str) or not p.strip() for p in f["files"]):
+                return "needs-context names a blank file"
+    return None
+
+
 def derive(content, cut=False):
     """(the verdict object, None), or (None, (subtype, why)) for an answer that clears nothing.
 
@@ -313,10 +353,9 @@ def derive(content, cut=False):
     if cut:
         return None, ("truncated", "the model ran out of room before its answer ended, so its verdict is not taken")
     findings = [f for a in found for f in _listed(a)]
-    if (any(not isinstance(a.get("findings"), list) or not isinstance(a.get("review"), str) for a in found)
-            or any(severity(f) not in SEVERITIES or not str(f.get("text") or "").strip() for f in findings)
-            or any(severity(f) == "needs-context" and not _files(f) for f in findings)):
-        return None, ("malformed", "the model answered findings or a review outside the schema")
+    wrong = misfit(found)
+    if wrong:
+        return None, ("malformed", wrong)
     if len(found) > 1 or beside(prose):
         return None, ("outside", "the model wrote beside its answer object, so a verdict that would clear "
                                  "the change is not taken")
@@ -328,9 +367,6 @@ def derive(content, cut=False):
     # what it needed, and is read once more with it (F(2)).
     short = [f for f in findings if severity(f) == "needs-context"]
     if short:
-        if any(not isinstance(f.get("files"), list) or any(not isinstance(p, str) or not p.strip()
-                   for p in f["files"]) for f in short):
-            return None, ("malformed", "invalid evidence list")
         return {"verdict": "needs-context", "needs": needed(short), "review": _cut(str(found[0]["review"]), REVIEW_CAP),
                 "findings": shown, "omitted": omitted, "ignored": (["verdict"] if own else [])}, None
     return {"verdict": "advisory" if findings else "clean", "review": _cut(found[0]["review"], REVIEW_CAP),
@@ -582,7 +618,7 @@ def derive_file(path):
         if got is None:
             obj = dict({k: v for k, v in obj.items() if k not in ("result", "structured_output")},
                        is_error=True, subtype=why[0], result=why[1])
-            note("derived no verdict: the answer was %s" % why[0])
+            note("derived no verdict: the answer was %s%s" % (why[0], ": " + why[1] if why[0] == "malformed" else ""))
         else:
             obj = dict({k: v for k, v in obj.items() if k not in ("structured_output", "result")}, result=json.dumps(got))
             note("derived %s from %d finding(s)%s" % (
@@ -623,7 +659,7 @@ def incomplete_file(path):
         f.write("\n")
     os.replace(tmp, path)
     # Counted, never named: a product's file names are its own, and this summary is public.
-    note("signed blocking: an incomplete read, %d file(s) named" % len(files))
+    note("signed blocking: an incomplete read, %d item(s) asked for" % len(files))
 
 
 # ONE RECORD PER ATTEMPT (decision 0014, A): an append-only ledger, one JSON
@@ -646,7 +682,7 @@ OUTCOMES = {
 }
 
 
-def billing_of(model, interface, registry=None, today=None):
+def billing_of(model, interface, registry=None, today=None, provider=None):
     """Who pays for a read by `model`: its provider's own `funding` in the registry
     beside this file (his ruling, 23 December 2026). It is a label for the spend
     line and the cash check, not the money's route: which key a caller holds is
@@ -657,7 +693,8 @@ def billing_of(model, interface, registry=None, today=None):
     and cannot be read, or a listed model whose provider does not say who pays,
     is `unknown`, never a guess. Only where the registry knows nothing of the
     model, or there is no registry beside this file, does the interface tell it
-    as it did before."""
+    as it did before. `provider` is the route's own, where a role names one
+    for the model; without it, the model's."""
     path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
     if not os.path.exists(path):
         return BILLING.get(interface, "unknown")
@@ -667,7 +704,7 @@ def billing_of(model, interface, registry=None, today=None):
         models = reg["models"]
         if model not in models:
             return BILLING.get(interface, "unknown")
-        provider = reg["providers"][models[model]["provider"]]
+        provider = reg["providers"][provider or models[model]["provider"]]
         funding = provider["funding"]
         if funding == "credit":
             lapses = str(provider["funding_expires"])
@@ -741,10 +778,10 @@ def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0
 
 
-def record_open(ledger, role, model, interface, registry=None):
+def record_open(ledger, role, model, interface, registry=None, provider=None):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
     if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
-                              "route": interface, "billing": billing_of(model, interface, registry)}):
+                              "route": interface, "billing": billing_of(model, interface, registry, provider=provider)}):
         raise OSError("attempt log unavailable")
     return n
 
@@ -778,6 +815,65 @@ def record_close(ledger, attempt, rc, answer_file):
     elif _number(obj.get("total_cost_usd")):
         event["cost"] = obj["total_cost_usd"]
     log_event(ledger, event)
+
+
+# WHEN THE NEXT ROUTE MAY BE ASKED (his order, 26 December 2026): only when this
+# one was out before any model answered: its credit, quota or limit spent, its key
+# or billing refused, or no connection made at all (refused, or no such host).
+# Once a request may have reached a model it may be paid for, so a timeout, a
+# lost connection, a server error, an empty or malformed answer, a wrong model
+# and any verdict stay with the route that gave them: one read is never paid for
+# twice, nor a second reader asked because of what the first one said.
+ROUTE_OUT = ("budget_refused", "provider_limit", "no_credential")
+# This caller's own HTTP refusals that mean the same: the key, the billing, the quota.
+HTTP_OUT = (401, 402, 403, 429)
+TOOL_OUT = re.compile(r"credit balance|insufficient credits|usage limit|session limit|weekly limit|hit your .{0,20}limit|"
+                      r"limit reached|quota|rate.?limit|unauthori[sz]ed|authentication|oauth token|"
+                      r"invalid.{0,20}(?:token|key)|\b(?:401|402|403|429)\b|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|"
+                      r"connection refused", re.I)
+TOOL_SENT = re.compile(r"time[d-]?.?out|ETIMEDOUT|ECONNRESET|socket hang up", re.I)
+
+
+def never_connected(e):
+    """True when the connection was refused or the host had no address, so no request left."""
+    return isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror))
+
+
+def unavailable(rc, answer_file, err_file):
+    """True when the route could not be used and nothing it returned is a model's answer."""
+    if rc in (0, 124, 137):
+        return False
+    try:
+        with open(answer_file, encoding="utf-8", errors="replace") as f:
+            raw = f.read()
+    except OSError:
+        raw = ""
+    try:
+        obj = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        obj = None
+    if not isinstance(obj, dict):
+        return False  # something came back, and it is malformed
+    usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else {}
+    said = obj.get("result") if isinstance(obj.get("result"), str) else ""
+    if usage.get("output_tokens") or obj.get("structured_output") or answers(said)[0] or REFUSAL_SAID.search(said):
+        return False
+    if obj.get("subtype") in ROUTE_OUT:
+        return True
+    if obj.get("subtype") in ("http_error", "unreachable"):
+        return obj.get("route_out") is True  # this caller's own word, set where it saw the failure
+    if obj and obj.get("is_error") is not True:
+        return False
+    # The caller's own refusals each carry a subtype, and one not listed above
+    # stays here. What is left is the pinned tool's, which says why in words.
+    if obj.get("subtype") not in (None, "", "success", "error_during_execution"):
+        return False
+    try:
+        with open(err_file, encoding="utf-8", errors="replace") as f:
+            said += "\n" + f.read()[-4000:]
+    except OSError:
+        pass
+    return bool(TOOL_OUT.search(said)) and not TOOL_SENT.search(said)
 
 
 def unsent(ledger):
@@ -959,15 +1055,17 @@ def main(argv):
     if len(argv) == 3 and argv[1] == "incomplete":
         incomplete_file(argv[2])
         return 0
-    if len(argv) == 4 and argv[1] == "billing":
+    if len(argv) == 5 and argv[1] == "unavailable":
+        return 0 if argv[2].isdigit() and unavailable(int(argv[2]), argv[3], argv[4]) else 1
+    if len(argv) in (4, 5) and argv[1] == "billing":
         # Who pays for a read by MODEL through INTERFACE, as the registry beside
         # this file says today: the word a caller refuses a paid read on.
-        print(billing_of(argv[2], argv[3]))
+        print(billing_of(argv[2], argv[3], provider=argv[4] if len(argv) == 5 else None))
         return 0
     if len(argv) >= 3 and argv[1] == "record":
-        if argv[2] == "open" and len(argv) == 7:
+        if argv[2] == "open" and len(argv) in (7, 8):
             try:
-                print(record_open(*argv[3:7]))
+                print(record_open(*argv[3:7], provider=argv[7] if len(argv) == 8 else None))
             except OSError:
                 return 1
             return 0
@@ -999,7 +1097,7 @@ def main(argv):
 
     try:
         reg = resolve.load(registry)
-        got = resolve.resolve(reg, role)
+        got = resolve.resolve(reg, role, int(os.environ.get("READ_ROUTE") or 1))
     except (OSError, ValueError, resolve.Unresolved) as e:
         return out({"is_error": True, "subtype": "unresolved", "result": str(e)}, 1)
     # A CONVERSATION ROLE IS NEVER CALLED (decision 0015): it is a seat in a chat
@@ -1066,10 +1164,12 @@ def main(argv):
         if e.code == 402 or limited("", said):
             return out({"is_error": True, "subtype": "provider_limit",
                         "result": "budget refused: the key's own limit at the provider refused the request"}, 1)
-        return out({"is_error": True, "subtype": "http_error",
+        # A 403 that names moderation is a judgment of what was sent, not of the key.
+        refused = e.code in HTTP_OUT and not re.search(r"moderat|flagged", str(said), re.I)
+        return out({"is_error": True, "subtype": "http_error", "route_out": refused,
                     "result": "HTTP %s from %s: %s" % (e.code, got["provider"], said)}, 1)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        return out({"is_error": True, "subtype": "unreachable",
+        return out({"is_error": True, "subtype": "unreachable", "route_out": never_connected(e),
                     "result": "%s could not be reached: %s" % (got["provider"], e)}, 1)
     # What the provider returned is kept before a word of it is parsed (A).
     usage = resp.get("usage") if isinstance(resp, dict) else None
