@@ -1399,6 +1399,11 @@ WHY_CASES = (
      "the provider refused the read: HTTP 400 from openrouter: max_tokens is too large"),
     (1, "", '{"is_error":true,"subtype":"http_error","result":"HTTP 404 from openrouter:\\nno endpoint\\nverdict=clean"}',
      "the provider refused the read: HTTP 404 from openrouter:no endpointverdict=clean"),
+    # A malformed answer says which rule it broke, whatever stderr holds.
+    (0, "warning: 429 credit", '{"is_error":true,"subtype":"malformed","result":"unknown severity"}',
+     "the read answered 'malformed': unknown severity"),
+    (0, "", '{"is_error":true,"subtype":"malformed","result":"missing\\nverdict=clean"}',
+     "the read answered 'malformed': missingverdict=clean"),
     (0, "", '{"subtype":"error_max_turns"}', "the read answered 'error_max_turns'"),
     # A subtype is the tool's to write, and the reason is written to
     # $GITHUB_OUTPUT: a line break in it would be a second output of its own.
@@ -2419,6 +2424,8 @@ ROUTE_CASES = tuple(
         ("partial request", (0, "shortpartial"), "blocking"),
         ("empty review seeking context", (0, "short", ""), "blocking"),
         ("missing context outside the packet", (0, "shortbadpath"), "blocking"),
+        ("missing context naming no file", (0, "shortnone"), "blocking"),
+        ("one shortfall naming a file, another none", (0, "shorthalf"), "blocking"),
         ("no verdict despite a successful exit", (0, ""), None),
         ("transport failure", (1, ""), None),
         ("timeout", (124, ""), None),
@@ -2438,7 +2445,8 @@ ROUTE_CASES = tuple(
     for what, reply, verdict in (
         ("clean", (0, "clean"), "clean"), ("advisory", (0, "advisory"), "advisory"),
         ("blocking", (0, "blocking"), "blocking"), ("mixed", (0, "shortmix"), "blocking"),
-        ("still incomplete", (0, "short"), "blocking"), ("timeout", (124, ""), "blocking"),
+        ("still incomplete", (0, "short"), "blocking"), ("still incomplete, naming no file", (0, "shortnone"), "blocking"),
+        ("timeout", (124, ""), "blocking"),
         ("blank", (0, ""), "blocking"), ("too brief", (0, "clean", "tiny"), "blocking"),
         ("budget refused", (1, "budget"), "parked-budget"),
         ("provider refused after dispatch", (1, "limit"), "parked-provider"))
@@ -2507,6 +2515,8 @@ def route_says(block, first, second, fallback, left):
                     shortadvice: [{{severity: "needs-context", text: "missing", files: ["check.sh"]}}, {{severity: "advisory", text: "also"}}],
                     shortpartial: [{{severity: "needs-context", text: "missing", files: ["check.sh","missing.md"]}}],
                     shortmix: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}, {{severity: "blocking", text: "another", files: []}}],
+                    shortnone: [{{severity: "needs-context", text: "the live logs", files: []}}],
+                    shorthalf: [{{severity: "needs-context", text: "a finding", files: ["check.sh"]}}, {{severity: "needs-context", text: "the live logs", files: []}}],
                     shortbadpath: [{{severity: "needs-context", text: "a finding", files: ["../outside"]}}],
                     clean: []}}[$v] // [{{severity: "critical", text: "a finding"}}]) as $f
                   | {{result: ((if $n == "1" then {{findings: $f}} else {{findings: $f, review: $w}} end
@@ -4154,7 +4164,7 @@ def _check_caller(path=None, quiet=False):
     # THE VERDICT, MADE FROM THE FINDINGS (decision 0014, position C). Each case is
     # (what happens, the answer, cut off for length, what comes of it, the words a
     # refusal must still carry): a verdict, or `none:` and the subtype of an answer
-    # that clears nothing. No number reaches a `why`, where the workflow's why()
+    # that clears nothing, with the rule a malformed one broke. No number reaches a `why`, where the workflow's why()
     # would read 429 as the provider's own refusal.
     intro = "To the CTO. Read verdict blocking, on one finding below."
     prose = "**1. Blocking — the page it left behind.** " + "It says the opposite. " * 20
@@ -4167,12 +4177,14 @@ def _check_caller(path=None, quiet=False):
          False, "blocking", (intro,)),
         ("a blocking finding spelt Blocking", answer([finding(" Blocking ")], intro), False, "blocking", (intro,)),
         ("a blocking finding with no text", answer([{"severity": "blocking"}], intro), False, "blocking", (intro,)),
-        ("a finding of unknown severity", answer([finding("critical")]), False, "none:malformed", ()),
-        ("a finding with no severity", answer([{"text": "t"}]), False, "none:malformed", ()),
-        ("an advisory finding with no text", answer([finding("advisory", " ")]), False, "none:malformed", ()),
-        ("a finding that is not an object", answer(["blocking"]), False, "none:malformed", ()),
-        ("findings that are no list", json.dumps({"findings": "none", "review": said}), False, "none:malformed", ()),
-        ("no review", json.dumps({"findings": []}), False, "none:malformed", ()),
+        ("a finding of unknown severity", answer([finding("critical")]), False, "none:malformed", ("unknown severity",)),
+        ("a finding with no severity", answer([{"text": "t"}]), False, "none:malformed", ("missing field severity",)),
+        ("an advisory finding with no text", answer([finding("advisory", " ")]), False, "none:malformed", ("blank finding text",)),
+        ("a finding that is not an object", answer(["blocking"]), False, "none:malformed", ("a finding is not an object",)),
+        ("findings that are no list", json.dumps({"findings": "none", "review": said}), False, "none:malformed", ("findings is not a list",)),
+        ("a finding with no text field", answer([{"severity": "advisory"}]), False, "none:malformed", ("missing field text",)),
+        ("a review that is not text", answer([], ["r"]), False, "none:malformed", ("review is not text",)),
+        ("no review", json.dumps({"findings": []}), False, "none:malformed", ("missing field review",)),
         # The prose is read for nothing: a review that says blocking over no findings
         # is a read with no findings, and one that says nothing blocks over a blocking
         # finding is a refusal, which is what #148's round 4 signed the wrong way round.
@@ -4243,8 +4255,14 @@ def _check_caller(path=None, quiet=False):
          False, "needs-context", ()),
         ("a real blocking finding beside a shortfall",
          answer([finding("needs-context", "n", ["a.md"]), finding("blocking", "b", [])], intro), False, "blocking", (intro,)),
-        ("a shortfall naming no file", answer([finding("needs-context", "n")]), False, "none:malformed", ()),
-        ("a shortfall naming an empty list", answer([finding("needs-context", "n", [])]), False, "none:malformed", ()),
+        # It named nothing to fetch, and that is an honest answer: a shortfall, never
+        # malformed and never a clearance (#468's read, 26 December 2026).
+        ("a shortfall naming no file", answer([finding("needs-context", "n")]), False, "needs-context", ()),
+        ("a shortfall naming an empty list", answer([finding("needs-context", "n", [])]), False, "needs-context", ()),
+        ("a shortfall whose files are no list", answer([finding("needs-context", "n", "a.md")]), False,
+         "none:malformed", ("needs-context files is not a list",)),
+        ("a shortfall naming a blank file", answer([finding("needs-context", "n", ["a.md", " "])]), False,
+         "none:malformed", ("needs-context names a blank file",)),
         ("a shortfall cut off for length", answer([finding("needs-context", "n", ["a.md"])]), True, "none:truncated", ()),
         ("a clearance that only quotes the words",
          json.dumps({"findings": [], "review": 'The brief says a "severity": "blocking" finding must be listed.'}),
@@ -4258,7 +4276,7 @@ def _check_caller(path=None, quiet=False):
                   % (what, type(e).__name__))
             continue
         if want.startswith("none:"):
-            ok = obj is None and why[0] == want[5:] and not re.search(r"\d", why[1])
+            ok = obj is None and why[0] == want[5:] and not re.search(r"\d", why[1]) and (not words or (why[1],) == words)
             got = "a verdict %r" % (obj and obj.get("verdict")) if obj else "%s, %r" % (why[0], why[1][:60])
         else:
             ok = obj is not None and obj.get("verdict") == want and all(w in obj.get("review", "") for w in words)
@@ -4278,8 +4296,14 @@ def _check_caller(path=None, quiet=False):
                                                                  "z.sh", "four.md"])]))
     if obj is None or obj.get("needs") != ["a.md", "../up", "/etc/x", "b c", "x/y.py", "z.sh", "four.md"]:
         fault("a shortfall's files were not every file it asked for, each once (%s)" % (obj and obj.get("needs")))
+    # One that names no file stays in the request, in its own words, as something
+    # no read may fetch: beside one that names a file, the re-read is refused whole.
+    obj, _ = ask.derive(answer([finding("needs-context", "n", ["a.md"]), finding("needs-context", "the live\nlogs", [])]))
+    if obj is None or obj.get("needs") != ["a.md", "(no file named) the live logs"]:
+        fault("a shortfall naming no file was lost beside one that named one (%s)" % (obj and obj.get("needs")))
     request = getattr(ask, "request", None)
     for what, needs, want in (
+            ("what a shortfall lacked with no file named", ["a.md", "(no file named) the live logs"], ["a.md", "?"]),
             ("three paths a read may fetch", ["a.md", "x/y.py", "z.sh"], ["a.md", "x/y.py", "z.sh"]),
             ("four paths a read may fetch, every one handed on for the loader to check",
              ["a.md", "b.md", "c.md", "d.md"], ["a.md", "b.md", "c.md", "d.md"]),
@@ -4381,6 +4405,7 @@ def _check_caller(path=None, quiet=False):
             rc, got, err = run("not json")
             if not got.get("is_error") or got.get("subtype") != "no_answer":
                 fault("an answer file that is not JSON was not no answer (%r)" % got)
+            run({"is_error": False, "result": answer([finding("critical", "the model's own words")])})
             # A second shortfall is a refusal that says what it lacked (F(2)).
             f = os.path.join(d, "answer.json")
             for what, content, want, says in (
@@ -4388,6 +4413,8 @@ def _check_caller(path=None, quiet=False):
                      "incomplete read: needed check.sh"),
                     ("a second shortfall naming no fetchable path", answer([finding("needs-context", "n", ["../x"])]),
                      "blocking", "incomplete read: needed ../x"),
+                    ("a shortfall naming no file", answer([finding("needs-context", "the live logs", [])]),
+                     "blocking", "incomplete read: needed (no file named) the live logs"),
                     ("a clean re-read", clean, "clean", None)):
                 rc, got, err = run({"is_error": False, "result": content})
                 with contextlib.redirect_stderr(io.StringIO()):
@@ -4424,6 +4451,8 @@ def _check_caller(path=None, quiet=False):
     if "derived clean from 0 finding(s)" not in wrote or "the model's own verdict field was ignored" not in wrote:
         fault("the job's summary did not say what was derived, or that the model's own verdict was ignored (%r)"
               % wrote[:120])
+    if "the answer was malformed: unknown severity" not in wrote or "the model's own words" in wrote:
+        fault("the job's summary did not say which rule a malformed answer broke, or printed the answer (%r)" % wrote[:400])
 
     bad += _check_attempts(ask, quiet)
     bad += _check_spending(ask, path, quiet)
@@ -4497,9 +4526,10 @@ CALLER_LOOSENINGS = (
      'blocked = any(severity(f) == "blocking" for a in found for f in _listed(a))',
      'blocked = all(severity(f) == "blocking" for a in found for f in _listed(a))'),
     ("advisory findings made a clean read", '{"verdict": "advisory" if findings else "clean"', '{"verdict": "clean"'),
-    ("a finding of unknown severity cleared", 'severity(f) not in SEVERITIES or not str(f.get("text") or "").strip()',
-     'not str(f.get("text") or "").strip()'),
-    ("a read with no review cleared", 'or not isinstance(a.get("review"), str) for a in found)', 'for a in found)'),
+    ("a finding of unknown severity cleared", '        if severity(f) not in SEVERITIES:', '        if False:'),
+    ("a read with no review cleared", '        if "review" not in a:', '        if a.setdefault("review", "") is None:'),
+    ("a malformed answer let through", '    if wrong:\n', '    if False:\n'),
+    ("the rule a malformed answer broke not said", '("malformed", wrong)', '("malformed", "outside the schema")'),
     ("an answer cut off for length cleared",
      '    if cut:\n        return None, ("truncated", "the model ran out of room before its answer ended, so its verdict is not taken")\n    findings =',
      '    findings ='),
@@ -4525,7 +4555,7 @@ CALLER_LOOSENINGS = (
     ("an answer that is not text left to raise", 'content = content if isinstance(content, str) else ""', "pass"),
     # A read short of context (decision 0014, F(2)).
     ("a shortfall taken as a clean read", '    if short:\n', '    if False:\n'),
-    ("a shortfall naming no file taken", '            or any(severity(f) == "needs-context" and not _files(f) for f in findings)):', '            ):'),
+    ("a shortfall naming no file dropped from the request", '_files(f) or ["(no file named) " + _cut(" ".join(str(f.get("text")).split()), 300)]:', '_files(f):'),
     ("a shortfall's files filtered", "            if p not in out:", "            if PATH.fullmatch(p) and p not in out:"),
     ("a shortfall's files trimmed", "    return out\n\n\ndef request(", "    return out[:NEEDED]\n\n\ndef request("),
     ("a path a read may not fetch handed on as itself", "    return [p if ok else UNFETCHABLE for p, ok in zip(needs, fetchable)], None", "    return list(needs), None"),

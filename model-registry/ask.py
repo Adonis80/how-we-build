@@ -54,7 +54,8 @@ with nothing beside it but fences. The job's summary gets the answer's shape.
 A READ THAT NEEDS MORE SAYS SO (decision 0014, F(2)). A finding of severity
 `needs-context` names the files the read was not given. With no blocking
 finding beside it, the verdict is `needs-context`, and its `needs` keep every
-file asked for. Only a pure request can continue once with every unit supplied.
+file asked for. One naming no file, because what it lacks cannot be fetched, is
+kept there in its own words and can only end as an incomplete read. Only a pure request can continue once with every unit supplied.
 `ask.py incomplete FILE` turns any remaining shortfall into a refusal,
 "incomplete read: needed X", so a clean answer never stands on a request the
 reader says was not met. A real blocking finding always speaks first.
@@ -242,7 +243,10 @@ def needed(findings):
     """
     out = []
     for f in findings:
-        for p in _files(f):
+        # A finding that names no file asks for something all the same: kept in
+        # its own words, whose spaces no fetchable path holds, so `supplement`
+        # refuses the whole request and the read is signed incomplete.
+        for p in _files(f) or ["(no file named) " + _cut(" ".join(str(f.get("text")).split()), 300)]:
             p = p.strip()
             if p not in out:
                 out.append(p)
@@ -292,6 +296,40 @@ def kept_refusal(found, prose, cut, content):
                 **({"review": _cut(review, REVIEW_CAP)} if review else {}))
 
 
+def misfit(found):
+    """Which rule of the schema the answers break, or None when they keep every one.
+
+    Fixed words, never the model's: the reason goes on a public check run. And no
+    number, nor a word the workflow's why() reads as a provider's own refusal.
+    """
+    for a in found:
+        if not isinstance(a.get("findings"), list):
+            return "findings is not a list"
+        if "review" not in a:
+            return "missing field review"
+        if not isinstance(a["review"], str):
+            return "review is not text"
+    for f in (f for a in found for f in _listed(a)):
+        if not isinstance(f, dict):
+            return "a finding is not an object"
+        if "severity" not in f:
+            return "missing field severity"
+        if severity(f) not in SEVERITIES:
+            return "unknown severity"
+        if "text" not in f:
+            return "missing field text"
+        if not str(f["text"] or "").strip():
+            return "blank finding text"
+        # No files at all is an honest shortfall (needed() keeps it); a list that
+        # cannot be read as names is not.
+        if severity(f) == "needs-context" and "files" in f:
+            if not isinstance(f["files"], list):
+                return "needs-context files is not a list"
+            if any(not isinstance(p, str) or not p.strip() for p in f["files"]):
+                return "needs-context names a blank file"
+    return None
+
+
 def derive(content, cut=False):
     """(the verdict object, None), or (None, (subtype, why)) for an answer that clears nothing.
 
@@ -315,10 +353,9 @@ def derive(content, cut=False):
     if cut:
         return None, ("truncated", "the model ran out of room before its answer ended, so its verdict is not taken")
     findings = [f for a in found for f in _listed(a)]
-    if (any(not isinstance(a.get("findings"), list) or not isinstance(a.get("review"), str) for a in found)
-            or any(severity(f) not in SEVERITIES or not str(f.get("text") or "").strip() for f in findings)
-            or any(severity(f) == "needs-context" and not _files(f) for f in findings)):
-        return None, ("malformed", "the model answered findings or a review outside the schema")
+    wrong = misfit(found)
+    if wrong:
+        return None, ("malformed", wrong)
     if len(found) > 1 or beside(prose):
         return None, ("outside", "the model wrote beside its answer object, so a verdict that would clear "
                                  "the change is not taken")
@@ -330,9 +367,6 @@ def derive(content, cut=False):
     # what it needed, and is read once more with it (F(2)).
     short = [f for f in findings if severity(f) == "needs-context"]
     if short:
-        if any(not isinstance(f.get("files"), list) or any(not isinstance(p, str) or not p.strip()
-                   for p in f["files"]) for f in short):
-            return None, ("malformed", "invalid evidence list")
         return {"verdict": "needs-context", "needs": needed(short), "review": _cut(str(found[0]["review"]), REVIEW_CAP),
                 "findings": shown, "omitted": omitted, "ignored": (["verdict"] if own else [])}, None
     return {"verdict": "advisory" if findings else "clean", "review": _cut(found[0]["review"], REVIEW_CAP),
@@ -584,7 +618,7 @@ def derive_file(path):
         if got is None:
             obj = dict({k: v for k, v in obj.items() if k not in ("result", "structured_output")},
                        is_error=True, subtype=why[0], result=why[1])
-            note("derived no verdict: the answer was %s" % why[0])
+            note("derived no verdict: the answer was %s%s" % (why[0], ": " + why[1] if why[0] == "malformed" else ""))
         else:
             obj = dict({k: v for k, v in obj.items() if k not in ("structured_output", "result")}, result=json.dumps(got))
             note("derived %s from %d finding(s)%s" % (
@@ -625,7 +659,7 @@ def incomplete_file(path):
         f.write("\n")
     os.replace(tmp, path)
     # Counted, never named: a product's file names are its own, and this summary is public.
-    note("signed blocking: an incomplete read, %d file(s) named" % len(files))
+    note("signed blocking: an incomplete read, %d item(s) asked for" % len(files))
 
 
 # ONE RECORD PER ATTEMPT (decision 0014, A): an append-only ledger, one JSON

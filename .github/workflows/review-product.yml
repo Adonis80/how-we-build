@@ -1127,6 +1127,11 @@ jobs:
               # when the job's ledger shows no request sent, which reads.py reads as
               # a refusal that may be asked again without `again`.
               echo "budget refused$(python3 "${reg:-.}/ask.py" record unsent "${ledger:-}" 2> /dev/null && echo ", nothing spent"): $(jq -r '.result // empty' "$out" 2>/dev/null | sed 's/^budget refused: //' | tr -d '\r\n' | cut -c1-240); the slice parks"
+            elif [ "$rc" -eq 0 ] && [ "$sub" = malformed ]; then
+              # The rule the answer broke, in the caller's fixed words (ask.py,
+              # misfit), never the answer; before the guesses below, so a stray
+              # word on stderr cannot hide it.
+              echo "the read answered 'malformed': $(jq -r '.result // empty' "$out" 2>/dev/null | tr -d '\r\n' | cut -c1-120)"
             elif grep -qiE 'prompt is too long|context.{0,20}(length|window)' <<< "$said"; then
               echo "the change and its pages were too long for one read"
             elif grep -qiE 'rate.?limit|overloaded|\b429\b|\b529\b' <<< "$said"; then
