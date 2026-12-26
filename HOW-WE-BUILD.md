@@ -32,7 +32,7 @@ For each new metered dispatch, including review, require trusted admission outsi
 
 ## The loop
 
-One lead and one building slice at a time. Respect the four-session total and single repository claim. No clock, polling or scheduled builder. Only the authorised assistant sweep wakes a session. Outside commissioned work, an eligible second slice may build on its own branch while one waits for checks. Its read waits for the first merge. With no permitted action, record the reason once and stop.
+One lead and one building slice at a time. Respect the four-session total and single repository claim. No clock, polling or scheduled builder. Only the authorised assistant sweep wakes a session. Outside commissioned work, an eligible second slice of the same product may build on its own branch while one waits for checks (his order, 26 December 2026, library/carries-sessions.md, Juku defaults: “product by product, not multiple product builds in parallel”). Its read waits for the first merge. With no permitted action, record the reason once and stop.
 
 1. Verify authority and current main. Inspect the running journey and the smallest seam. State acceptance, non-goals and failure cases. Before screen code follow HyperSolid, the product map and required picture approval.
 2. Take the permitted claim and use the commissioned draft. Else check open PRs, branch from current main, open a draft and publish the building item through the normal roadmap PR. Never duplicate a claim.
