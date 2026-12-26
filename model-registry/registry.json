@@ -292,7 +292,7 @@
       "use": "Final front-end and design review. No caller yet: a product UI change calls it in a later pull request."
     },
     "coder-fast": {
-      "model": "z-ai/glm-5.3-flash",
+      "model": "google/gemini-4-neon",
       "effort": "high",
       "fallback": {"model": "deepseek/deepseek-v4.1-flash", "effort": "high"},
       "use": "Default high-volume implementation. No caller yet: the builder is a Claude or Codex session."
