@@ -11,7 +11,8 @@
    screens disagree, the comment says which one this kit follows.
    Source names are in brackets: [--ground], [.pf-row].
    Themes: dark is the default; light and midnight are switched by
-   html[data-theme="light"|"midnight"], as in the source (no automatic switch). */
+   html[data-theme="light"|"midnight"], as in the source (no automatic switch).
+   Light is the colours he ordered on 26 December 2026, not the source's. */
 
 /* ─── 1. TOKENS ─────────────────────────────────────────────────────────── */
 :root{
@@ -35,8 +36,10 @@
   --j-line-soft:rgba(255,255,255,.055); /* [--line-soft] THE hairline above a total; bar rule; row press */
   --j-line-strong:rgba(255,255,255,.16);/* [--line-strong] control border on hover */
   --j-hair:1px;                       /* every line is 1px */
+  --j-line-field:var(--j-line);       /* the line under a typed field; Light darkens it so the field can be seen */
   /* translucent mixes used in the screens (verbatim percentages) */
-  --j-gold-edge:color-mix(in srgb,var(--j-gold) 50%,transparent);    /* selected control border [.tbtn.on] */
+  --j-act:var(--j-gold);              /* the action colour: back, add, a selected choice, focus. On Dark it is the gold he approved; Light sets its own */
+  --j-act-edge:color-mix(in srgb,var(--j-act) 50%,transparent);      /* selected control border [.tbtn.on] */
   --j-green-edge:color-mix(in srgb,var(--j-green) 45%,transparent);  /* Done border [.pf-done] */
   --j-bar-fade:linear-gradient(180deg,var(--j-ground) 62%,color-mix(in srgb,var(--j-ground) 0%,transparent)); /* [.pf-chrome] */
   --j-veil:linear-gradient(180deg,color-mix(in srgb,var(--j-ground) 66%,transparent) 0%,color-mix(in srgb,var(--j-ground) 38%,transparent) 75%); /* [.pf-lvl.deep] */
@@ -129,15 +132,25 @@
   --j-option-tick:14px;               /* the chosen option's tick (the kit's 14px icon, the rail's own) */
 }
 
-/* light — porcelain, from the shared sheet, verbatim */
+/* light — his order of 26 December 2026: "Adopt this light mode colour theme as our default light mode and save it to
+   our ecosystem we defaults" (https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8083813442).
+   Sampled from the picture he sent with it: the middle value over each flat area, the picture being a JPEG. It replaces the
+   porcelain light, which he never approved by picture. A line marked "not in the picture" says why it is here. */
 html[data-theme="light"]{
   color-scheme:light;
-  --j-ground:#eceef1; --j-panel:#ffffff; --j-panel-2:#e6eaf0;
-  --j-line:rgba(13,19,32,.20); --j-line-soft:rgba(13,19,32,.10); --j-line-strong:rgba(13,19,32,.34);
-  --j-gold:#8A5A00; --j-gold-dim:rgba(194,94,0,.14);
-  --j-green:#0A7440; --j-turq:#00796B; --j-red:#C02914;
-  --j-ink:#0A1018; --j-mute:#2E3946; --j-mute-2:#3F4A58; --j-ghost:#4F5A67;
-  --j-wash:radial-gradient(1100px 520px at 8% -10%, rgba(196,162,101,.12), transparent 62%);
+  --j-ground:#F3F3F9; --j-panel:#FBFBFD; --j-panel-2:#F4F4F7;       /* page; a panel; a quiet strip */
+  --j-ink:#01040A; --j-mute:#444751; --j-mute-2:#54555E; --j-ghost:#5D5D66; /* text; second text; a description; a hint, the palest text allowed */
+  --j-act:#1D53DB;                                                  /* what acts or is chosen: the picture's switch */
+  --j-gold:#8A5A00;                                                 /* money, and only money. Not in the picture, which has no colour for it: kept from the light before */
+  --j-gold-dim:rgba(194,94,0,.14);                                  /* history only, as above */
+  --j-green:#0A7440; --j-turq:#00796B; --j-red:#C02914;             /* done, measured, stop: not in the picture, kept from the light before */
+  --j-line:#E8E8EA; --j-line-soft:#F1F1F3;                          /* the picture's hairlines: decoration, too pale to be the only sign of a control */
+  --j-line-strong:#8A8C94; --j-line-field:var(--j-line-strong);     /* not in the picture: 3 to 1 on page and panel, for a field that has nothing else to show it */
+  --j-wash:none;                                                    /* the picture's page is flat */
+  --j-shadow-sheet:0 30px 50px -20px rgba(12,16,27,.28);            /* not in the picture: the sheet's shadow, in the rail's ink */
+  /* held for parts the kit does not draw yet; no rule uses them */
+  --j-rail:#0C101B; --j-rail-on:#3B3E47; --j-rail-ink:#FFFFFF;      /* a side rail, its open place, its words */
+  --j-selected:#D8E3FE; --j-selected-ink:#1E3A94; --j-act-deep:#1F418D; /* a chosen fill, the words on it; a filled chip */
 }
 /* midnight — from the shared sheet, verbatim */
 html[data-theme="midnight"]{
@@ -171,7 +184,7 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
 /* the screen filling the window (his word, 14 November 2026: "Fill the screen to the window", #424), capped at the
    board's width and centred on anything wider. No new value: 390px is the board's own. 100vh first for a browser without dvh. */
 .j-screen.is-fill{width:100%;max-width:390px;height:100vh;height:100dvh;margin:0 auto}
-.j-screen button:focus-visible,.j-screen input:focus-visible{outline:1px solid var(--j-gold);outline-offset:2px}
+.j-screen button:focus-visible,.j-screen input:focus-visible{outline:1px solid var(--j-act);outline-offset:2px}
 /* the press — a damped mechanical switch, not a spring */
 .j-screen button:not(:disabled):active{transform:translateY(1px);transition-duration:var(--j-t-press)}
 
@@ -188,7 +201,7 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
   padding:var(--j-bar-pad-top) var(--j-gutter) 0;display:flex;align-items:center;gap:var(--j-bar-gap);background:var(--j-bar-fade)}
 /* back [.pf-back] — gold text naming the level it returns to; replaces the brand when deep */
 .j-back{display:inline-flex;align-items:center;gap:4px;min-height:var(--j-target);padding:0 10px 0 0;background:none;border:0;
-  color:var(--j-gold);font:inherit;font-size:var(--j-fs-body);font-weight:var(--j-fw-medium);cursor:pointer}
+  color:var(--j-act);font:inherit;font-size:var(--j-fs-body);font-weight:var(--j-fw-medium);cursor:pointer}
 .j-back svg{width:18px;height:18px}            /* path "M15 6l-6 6 6 6", stroke 2, round caps and joins */
 /* product name at the top level only [.brand] */
 .j-brand{text-transform:uppercase;letter-spacing:var(--j-ls-brand);font-size:var(--j-fs-crumb);font-weight:var(--j-fw-title);color:var(--j-mute-2)}
@@ -210,17 +223,17 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
   min-height:var(--j-target);display:inline-flex;align-items:center;
   transition:color var(--j-t-fast) var(--j-ease),border-color var(--j-t-fast) var(--j-ease)}
 .j-btn:hover{color:var(--j-ink);border-color:var(--j-line-strong)}
-.j-btn.is-on{color:var(--j-gold);border-color:var(--j-gold-edge)}  /* Button B, his pick of 12 Nov 2026: outline only, 13.5px, no fill resting or selected */
+.j-btn.is-on{color:var(--j-act);border-color:var(--j-act-edge)}  /* Button B, his pick of 12 Nov 2026: outline only, 13.5px, no fill resting or selected */
 /* Done [.tbtn.pf-done] — green text and green edge, at the size he approved on the formula screen
    (11.5px, 8px by 11px), not Button B's: his word of 14 Nov 2026, "Done A" (#423) */
 .j-done{gap:6px;color:var(--j-green);border-color:var(--j-green-edge);font-size:var(--j-fs-ctl);padding:8px 11px}
 .j-done svg{width:14px;height:14px}           /* path "M5 12.5l4.5 4.5L19 7.5", stroke 2.6 */
 /* a typed line — Field B, his pick of 12 Nov 2026: no box, a faint line under it that turns gold while it has focus */
-.j-field{width:100%;background:none;border:0;border-bottom:1px solid var(--j-line);border-radius:0;padding:0;min-height:var(--j-field-h);
-  font:inherit;font-size:var(--j-fs-name);color:var(--j-ink);caret-color:var(--j-gold);outline:none;
+.j-field{width:100%;background:none;border:0;border-bottom:1px solid var(--j-line-field);border-radius:0;padding:0;min-height:var(--j-field-h);
+  font:inherit;font-size:var(--j-fs-name);color:var(--j-ink);caret-color:var(--j-act);outline:none;
   transition:border-color var(--j-t-field) var(--j-study-ease)}
 .j-field::placeholder{color:var(--j-ghost)}
-.j-field:focus{border-bottom-color:var(--j-gold-edge)}   /* the study's :focus: gold from the moment it has focus */
+.j-field:focus{border-bottom-color:var(--j-act-edge)}   /* the study's :focus: gold from the moment it has focus */
 .j-screen .j-field:focus-visible,.j-field:focus-visible{outline:none}   /* the underline is its focus mark, as in the study (beats .j-screen input:focus-visible) */
 /* a row of choices — Choice E, his pick of 12 Nov 2026: tabs; the chosen word in ink, the rest ghosted, a gold line
    slides under the chosen word along a hairline. Script sets --j-tab-x and --j-tab-w on .j-tabs from the chosen tab. */
@@ -228,12 +241,12 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
 .j-tab{background:none;border:0;padding:0 0 var(--j-tab-pad);min-height:var(--j-target);cursor:pointer;
   font:inherit;font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);color:var(--j-ghost);transition:color var(--j-t-field) var(--j-study-ease)}
 .j-tab.is-on{color:var(--j-ink)}
-.j-tabs::after{content:"";position:absolute;bottom:-1px;left:var(--j-tab-x,0);width:var(--j-tab-w,0);height:1px;background:var(--j-gold);
+.j-tabs::after{content:"";position:absolute;bottom:-1px;left:var(--j-tab-x,0);width:var(--j-tab-w,0);height:1px;background:var(--j-act);
   transition:left var(--j-t-tab) var(--j-study-ease),width var(--j-t-tab) var(--j-study-ease)}
 /* full-width choice at the foot of an opened level [.tbtn.pf-pick] */
 .j-pick{justify-content:center;width:100%;min-height:var(--j-step-h);font-size:var(--j-fs-body)}
 /* add — gold text with a plus, never a filled button [.pf-add] */
-.j-add{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-target);padding:0;background:none;border:0;color:var(--j-gold);
+.j-add{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-target);padding:0;background:none;border:0;color:var(--j-act);
   font:inherit;font-size:var(--j-fs-ctl);font-weight:var(--j-fw-medium);letter-spacing:var(--j-ls-ctl);cursor:pointer}
 .j-add svg{width:14px;height:14px}            /* path "M12 5v14M5 12h14", stroke 2 */
 .j-add-row{padding-left:var(--j-indent)}      /* INLINE wrapper: lines the add up with the names */
@@ -258,13 +271,13 @@ html{-webkit-text-size-adjust:100%;color-scheme:dark}
 .j-option-line{display:block;font-size:var(--j-fs-lead);line-height:var(--j-lh-lead);color:var(--j-mute-2)}   /* the effect, one line */
 .j-option:hover{border-color:var(--j-line-strong)}
 /* the chosen option: gold edge, gold title and the kit's tick (Done's path), so colour is never the only sign */
-.j-option:has(>input:checked){border-color:var(--j-gold-edge)}
-.j-option:has(>input:checked) .j-option-name{color:var(--j-gold)}
+.j-option:has(>input:checked){border-color:var(--j-act-edge)}
+.j-option:has(>input:checked) .j-option-name{color:var(--j-act)}
 .j-option:has(>input:checked)::after{content:"";position:absolute;top:var(--j-option-pad);right:var(--j-gutter);width:var(--j-option-tick);
-  height:calc(var(--j-fs-name) * var(--j-lh-name));background:var(--j-gold);
+  height:calc(var(--j-fs-name) * var(--j-lh-name));background:var(--j-act);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/var(--j-option-tick) no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/var(--j-option-tick) no-repeat}
-.j-option:has(>input:focus-visible){outline:1px solid var(--j-gold);outline-offset:2px}
+.j-option:has(>input:focus-visible){outline:1px solid var(--j-act);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.j-rail{scroll-behavior:auto}.j-option,.j-option-name{transition:none}}
 
 /* (i) explainer sheet under the bar [.pf-info] — the only filled, shadowed surface */
