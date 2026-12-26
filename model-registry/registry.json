@@ -359,7 +359,7 @@
     },
     "lead-step-up": {
       "kind": "conversation",
-      "model": "claude-app/opus-5.5",
+      "model": "claude-app/fable-5.1",
       "effort": "high",
       "fallback": null,
       "status": "assigned",
