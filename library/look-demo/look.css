@@ -1,0 +1,164 @@
+/* THE JUKU LOOK, PROPOSED. Not in force: it waits for his yes on what the demonstration shows.
+   It proposes new values beside library/juku-style.css and changes nothing in it.
+   Approved values are marked [kit]; Light's colours are the ones in draft 467; the rest is proposed here. */
+
+/* 1. COLOUR ─ one meaning each */
+:root{
+  color-scheme:dark;
+  --ground:#08090a; --ink:#FFFDF7; --mute:#E0DCCE; --mute-2:#BFB9A9; --ghost:#A8A293;   /* [kit]; ghost one step lighter, for glass */
+  --gold:#FFB01F;      /* money totals */
+  --act:#7CC4FF;       /* what acts or is chosen. PROPOSED: the kit used gold; his order keeps gold for money */
+  --turq:#3DF2DC;      /* measured */
+  --green:#4DFFA3; --red:#FF8577;   /* done; a stop, one step lighter, for glass */
+  --field:#7d7a70;     /* the line under a field: 3 to 1 or better */
+  --hair:rgba(255,255,255,.09);
+  --holo:#5AB8FF; --star:#BFE3FF;
+  /* 2. MATERIALS ─ three and no more: the ground, floating, modal */
+  --float:rgba(23,27,33,.74); --float-solid:#171b21;
+  --modal:rgba(18,21,26,.93); --modal-solid:#12151a;
+  --sheen:linear-gradient(165deg,rgba(255,255,255,.085),rgba(255,255,255,0) 46%);
+  --veil-a:62%; --veil-b:46%;
+  --lift:0 26px 44px -20px rgba(0,0,0,.9),0 2px 14px rgba(0,0,0,.34);
+  --lift-modal:0 -8px 80px rgba(0,0,0,.7),0 40px 90px rgba(0,0,0,.7);
+  --glow:0 0 0 1.5px var(--act),0 0 34px -4px color-mix(in srgb,var(--act) 60%,transparent);
+  --void:radial-gradient(1000px 640px at 74% 12%,rgba(90,184,255,.13),transparent 66%),radial-gradient(900px 700px at 10% 92%,rgba(61,242,220,.075),transparent 64%);
+  /* 3. TYPE ─ nothing under 12 */
+  --sans:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,'Segoe UI',system-ui,sans-serif;
+  --serif:ui-serif,'New York','Iowan Old Style',Georgia,serif;
+  --fs-label:12px; --fs-sub:13px; --fs-body:14.5px; --fs-name:16px; --fs-fig:20px; --fs-title:27px; --fs-big:30px; --fs-hero:42px;
+  /* 4. SPACE */
+  --pad:16px; --row:60px; --tap:44px; --top:60px; --dock:74px; --dock-w:0px; --r:14px;
+  /* 5. MOTION [kit] */
+  --ease:cubic-bezier(.22,1,.36,1); --slow:420ms; --quick:150ms;
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ground:#F3F3F9; --ink:#01040A; --mute:#444751; --mute-2:#54555E; --ghost:#5D5D66;
+  --gold:#8A5A00; --act:#1D53DB; --turq:#00796B; --green:#0A7440; --red:#C02914;
+  --field:#83858d; --hair:rgba(12,16,27,.10);
+  --holo:#1D53DB; --star:#8fa3cf;
+  --float:rgba(251,251,253,.74); --float-solid:#FBFBFD;
+  --modal:rgba(251,251,253,.94); --modal-solid:#FBFBFD;
+  --sheen:linear-gradient(165deg,rgba(255,255,255,.95),rgba(255,255,255,0) 52%);
+  --lift:0 26px 44px -22px rgba(24,38,84,.34),0 2px 12px rgba(24,38,84,.07);
+  --lift-modal:0 -8px 70px rgba(24,38,84,.18),0 40px 80px rgba(24,38,84,.26);
+  --void:radial-gradient(1000px 640px at 74% 8%,rgba(120,158,255,.24),transparent 66%),radial-gradient(900px 700px at 8% 94%,rgba(120,214,206,.2),transparent 64%);
+}
+:root[data-solid]{--float:var(--float-solid);--modal:var(--modal-solid);--veil-a:100%;--veil-b:100%}
+:root[data-density=compact]{--row:48px}
+@media(min-width:900px){:root{--pad:32px;--dock:20px;--dock-w:92px;--top:68px}}
+
+/* 6. BASE */
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%;background:var(--ground)}
+body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ground);color:var(--ink);font:400 var(--fs-body)/1.45 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;margin:0;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--act);outline-offset:3px;border-radius:6px}
+[tabindex="-1"]:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:20px;height:20px;flex:none;display:block}
+[dir=rtl] .flip{transform:scaleX(-1)}
+.gold{color:var(--gold)}.turq{color:var(--turq)}.green{color:var(--green)}.red{color:var(--red)}.act{color:var(--act)}.quiet{color:var(--mute-2)}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* 7. THE VOID */
+#void{position:fixed;inset:0;background:var(--void);pointer-events:none}
+#void canvas{width:100%;height:100%;display:block}
+
+/* 8. LEVELS ─ the approved drill-in [kit .j-level], two blurred levels behind */
+#levels{position:fixed;inset:0;overflow:hidden}
+.lv{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none;outline:none;
+  padding:calc(var(--top) + 10px) var(--pad) calc(var(--dock) + 26px);padding-inline-start:calc(var(--dock-w) + var(--pad));
+  transform-origin:var(--ox,50%) var(--oy,22%);transition:transform var(--slow) var(--ease),opacity var(--slow) var(--ease),filter var(--slow) var(--ease)}
+.lv::-webkit-scrollbar{display:none}
+.lv.deep{background:linear-gradient(180deg,color-mix(in srgb,var(--ground) var(--veil-a),transparent),color-mix(in srgb,var(--ground) var(--veil-b),transparent) 75%)}
+.lv.b1,.lv.b2{background:none}
+.lv.b1{opacity:.36;filter:blur(7px) saturate(.85);transform:scale(.92) translateY(-16px);pointer-events:none}
+.lv.b2{opacity:.18;filter:blur(12px) saturate(.7);transform:scale(.85) translateY(-30px);pointer-events:none}
+/* treatment B: a third and fourth level, soft without live blur */
+.lv.b3,.lv.b4{pointer-events:none;background:none;transform:scale(.8) translateY(-74px);opacity:.42}
+.lv.b4{transform:scale(.75) translateY(-128px);opacity:.3}
+.lv.b3 *,.lv.b4 *{color:transparent!important;text-shadow:0 0 9px var(--mute)!important;background:none!important;box-shadow:none!important;stroke:none!important;fill:none!important}
+.lv.gone{visibility:hidden;opacity:0;transform:scale(.8) translateY(-44px);pointer-events:none}
+.lv.off{opacity:0;filter:blur(3px);transform:scale(1.06);pointer-events:none}
+.lv.off-r{opacity:0;transform:translateX(34%);pointer-events:none}
+.lv.off-l{opacity:0;transform:translateX(-34%);pointer-events:none}
+.lv.on.fresh .in{animation:rise .5s var(--ease) both;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+
+/* 9. FLOATING ─ the bar, the dock, a place, a tray of controls */
+.float{background:var(--sheen),var(--float);box-shadow:var(--lift);border-radius:var(--r)}
+.blur{-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2)}
+:root[data-solid] .blur,:root[data-solid] .scrim{-webkit-backdrop-filter:none;backdrop-filter:none}
+#bar{position:fixed;z-index:20;inset:0 0 auto;height:var(--top);display:flex;align-items:center;gap:6px;padding:4px var(--pad) 0;padding-inline-start:calc(var(--dock-w) + var(--pad));
+  background:linear-gradient(180deg,var(--ground) 58%,transparent)}
+#bar>:nth-child(2){flex:1}
+.brand{font-size:var(--fs-name);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding-inline-end:10px;color:var(--act);font-weight:500;font-size:var(--fs-name);max-width:52vw}
+.back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq{min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--mute);border-radius:10px}
+.sq:hover,.sq[aria-pressed=true]{color:var(--act)}
+.sq:disabled{opacity:.38;cursor:default}
+.sq.w{padding:0 12px;font-size:var(--fs-sub);font-weight:500}
+#dock{position:fixed;z-index:21;inset-inline:12px;bottom:max(8px,env(safe-area-inset-bottom));height:60px;display:grid;grid-template-columns:repeat(4,1fr);border-radius:20px}
+#dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--fs-label);font-weight:500;color:var(--mute);border-radius:16px;overflow:hidden}
+#dock button[aria-current=true],#dock button:hover{color:var(--act)}
+#dock span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:900px){#dock{inset-inline:14px auto;bottom:auto;top:50%;transform:translateY(-50%);width:80px;height:auto;grid-template-columns:1fr;grid-auto-rows:76px}}
+
+/* 10. THE TRAIL ─ treatment A: every earlier level by name */
+.trail{display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;margin-bottom:10px;font-size:var(--fs-sub);color:var(--ghost)}
+.trail button{flex:none;min-height:var(--tap);padding:0 8px;color:var(--act)}
+.trail button:first-child{padding-inline-start:0}.trail b{flex:none;padding:0 8px;font-weight:500;color:var(--ink)}
+
+/* 11. MODAL ─ one sheet over its still, dimmed parent */
+#sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;visibility:hidden;transition:visibility 0s linear var(--slow)}
+#sheet.open{visibility:visible;transition-delay:0s}
+.scrim{position:absolute;inset:0;opacity:0;background:color-mix(in srgb,var(--ground) 52%,transparent);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);transition:opacity var(--slow) var(--ease)}
+.open .scrim{opacity:1}
+.sheet{position:relative;width:100%;max-width:560px;max-height:calc(100% - 44px);overflow:auto;padding:10px 20px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--sheen),var(--modal);box-shadow:var(--lift-modal);
+  opacity:0;transform:translateY(60px) scale(.97);transition:transform var(--slow) var(--ease),opacity var(--slow) var(--ease)}
+.open .sheet{opacity:1;transform:none}
+@media(min-width:900px){#sheet{align-items:center}.sheet{border-radius:22px}}
+#toast{position:fixed;z-index:40;inset-inline:16px;bottom:calc(var(--dock) + 14px);margin:auto;max-width:460px;display:flex;align-items:center;gap:12px;padding:4px 8px 4px 16px;min-height:52px;opacity:0;visibility:hidden;transform:translateY(16px);background:var(--sheen),var(--modal);transition:all 260ms var(--ease)}
+#toast.open{opacity:1;visibility:visible;transform:none}#toast span{flex:1}
+
+/* 12. WORDS AND ROWS */
+.head{margin-bottom:14px}.head h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.02em;line-height:1.1}
+:lang(ar) h1,:lang(fa) h1,:lang(ur) h1,:lang(hi) h1,:lang(bn) h1,:lang(pa) h1{letter-spacing:0;line-height:1.4}
+.lead{color:var(--mute);margin-top:7px;max-width:62ch}
+.label{font-size:var(--fs-label);font-weight:500;color:var(--mute-2)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:var(--row);padding:7px 0;border-radius:8px}
+button.row{transition:background var(--quick)}button.row:hover{background:var(--hair)}
+.row .t{flex:1}.row .t b{display:block;font-size:var(--fs-name);font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.row .t span{display:block;font-size:var(--fs-sub);color:var(--mute-2)}
+.fig{font-size:var(--fs-fig);font-weight:450;white-space:nowrap;text-align:end}.fig small{font-size:var(--fs-sub);margin-inline-start:4px}
+.op{width:18px;flex:none;text-align:center;font-size:var(--fs-fig);color:var(--mute-2)}
+.chev{color:var(--ghost)}.chev .ic{width:16px;height:16px}
+.sum{border-top:1px solid var(--hair)}   /* the one hairline: above a total */
+.hero{font:400 var(--fs-hero)/1.1 var(--serif);letter-spacing:-.01em;color:var(--gold);white-space:nowrap}
+/* controls */
+.btn{min-height:var(--tap);padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;color:var(--act);border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--act) 70%,transparent);white-space:nowrap}
+.btn.plain{box-shadow:none;padding:0 8px}.btn.no{color:var(--mute);box-shadow:inset 0 0 0 1px var(--field)}
+.tabs,.chips{display:flex;gap:4px 22px;overflow-x:auto;scrollbar-width:none}
+.tabs button,.chips button{position:relative;flex:none;min-height:var(--tap);display:inline-flex;align-items:center;gap:7px;font-weight:500;color:var(--ghost)}
+.tabs button{font-size:var(--fs-name)}
+.tabs [aria-pressed=true],.chips [aria-pressed=true]{color:var(--ink)}
+.tabs button::after,.chips button::after{content:"";position:absolute;inset:auto 0 5px;height:2px;border-radius:2px;background:var(--act);transform:scaleX(0);transition:transform 250ms var(--ease)}
+.tabs [aria-pressed=true]::after,.chips [aria-pressed=true]::after{transform:none}
+.field{width:100%;min-height:48px;background:none;border:0;border-bottom:1.5px solid var(--field);border-radius:0;font-size:16px;outline:none}
+.field::placeholder{color:var(--ghost);opacity:1}.field:focus{border-color:var(--act);box-shadow:0 1.5px 0 var(--act)}
+select.field option{background:var(--modal-solid);color:var(--ink)}
+.switch{width:52px;height:30px;flex:none;border-radius:20px;box-shadow:inset 0 0 0 1.5px var(--field);position:relative}
+.switch::after{content:"";position:absolute;top:6px;inset-inline-start:7px;width:18px;height:18px;border-radius:50%;background:var(--ghost);transition:inset-inline-start 200ms var(--ease)}
+[aria-checked=true] .switch{box-shadow:inset 0 0 0 2px var(--act)}[aria-checked=true] .switch::after{inset-inline-start:27px;background:var(--act)}
+.state{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sub);white-space:nowrap}.state .ic{width:16px;height:16px}
+.tag{font-size:var(--fs-label);color:var(--mute-2);white-space:nowrap}
+.split{display:grid;gap:28px}
+@media(min-width:900px){.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:start}.split.even{grid-template-columns:1fr 1fr}}
+
+/* 13. MOTION OFF ─ the change only */
+:root[data-motion=off] *,:root[data-motion=off] *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
