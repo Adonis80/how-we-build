@@ -100,8 +100,10 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import ssl
 import concurrent.futures
+import contextlib
 import functools
 import multiprocessing
 import subprocess
@@ -2698,7 +2700,12 @@ OUT_CASES = (
     ("the key refused, said on stderr alone", 1, "", "Error: 401 unauthorized", True),
     ("a paid read refused before sending", 2, '{"is_error":true,"subtype":"budget_refused"}', "", True),
     ("no key for the route", 2, '{"is_error":true,"subtype":"no_credential"}', "", True),
-    ("the provider refusing", 1, '{"is_error":true,"subtype":"http_error","result":"HTTP 503"}', "", True),
+    ("the tool's connection refused", 1, _NO % ("Unable to connect to API (ECONNREFUSED)", 0), "", True),
+    ("a provider's error the caller did not call out", 1, '{"is_error":true,"subtype":"http_error","result":"HTTP 503"}', "quota", False),
+    ("a provider not reached, response lost", 1, '{"is_error":true,"subtype":"unreachable","route_out":false}', "quota", False),
+    ("the tool's own timeout beside a limit", 1, _NO % ("Request timed out", 0), "429 rate limit", False),
+    ("the tool's service overloaded", 1, _NO % ("API Error: 529 overloaded", 0), "", False),
+    ("a malformed answer beside a limit", 1, '{"result": "cut sh', "429 rate limit", False),
     ("a verdict", 0, '{"result":"{}"}', "", False),
     ("a timeout", 124, "", "rate limit", False),
     ("a killed read", 137, "", "rate limit", False),
@@ -2771,7 +2778,38 @@ def walk_faults(text, reg):
     return lost
 
 
-def _check_routes():
+def caller_says(ask, chat):
+    """What the caller's own main() leaves when the provider does `chat`: (its answer, may the next route be asked)."""
+    def urlopen(req, timeout=None):
+        if not getattr(req, "data", None):
+            return _Answer(b'{"data": {"limit_remaining": 100}}')
+        if isinstance(chat, Exception):
+            raise chat
+        return _Answer(chat)
+    saved = {k: os.environ.get(k) for k in ("OPENROUTER_API_KEY", "INFLIGHT", "REVIEW_CASH_WEEKLY", "ATTEMPTS",
+                                            "ATTEMPT", "GITHUB_STEP_SUMMARY", "READ_ROUTE", "CANARY_PROBE")}
+    real, stdin, heard = urllib.request.urlopen, sys.stdin, io.StringIO()
+    with tempfile.TemporaryDirectory() as d:
+        a, e = os.path.join(d, "a"), os.path.join(d, "e")
+        open(e, "w").write("p")
+        try:
+            for k in saved:
+                os.environ.pop(k, None)
+            os.environ.update(OPENROUTER_API_KEY="k", INFLIGHT="0", ATTEMPTS=os.path.join(d, "l"), ATTEMPT="1")
+            urllib.request.urlopen, sys.stdin = urlopen, io.StringIO("p")
+            with contextlib.redirect_stdout(heard), contextlib.redirect_stderr(io.StringIO()):
+                rc = ask.main(["ask.py", REGISTRY, ORDINARY_ROLE, e, "{}", "60"])
+        finally:
+            urllib.request.urlopen, sys.stdin = real, stdin
+            for k, v in saved.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+        open(a, "w").write(heard.getvalue())
+        return json.loads(heard.getvalue()), ask.unavailable(rc, a, e)
+
+
+def _check_reviewer_routes():
     bad = 0
 
     def fault(what):
@@ -2791,6 +2829,26 @@ def _check_routes():
             open(e, "w").write(err)
             if ask.unavailable(rc, a, e) is not want:
                 fault("%s %s the next route" % (what, "did not open" if want else "opened"))
+    def http(code, said):
+        return urllib.error.HTTPError("https://x", code, "no", {}, io.BytesIO(json.dumps({"error": {"message": said}}).encode()))
+    calls = (
+        ("the provider's credit spent", http(402, "Insufficient credits"), "provider_limit", True),
+        ("the key refused", http(401, "No auth credentials found"), "http_error", True),
+        ("the quota spent", http(429, "Rate limit exceeded"), "http_error", True),
+        ("a connection refused", urllib.error.URLError(ConnectionRefusedError(61, "refused")), "unreachable", True),
+        ("a host with no address", urllib.error.URLError(socket.gaierror(8, "unknown")), "unreachable", True),
+        ("a timeout after the request was sent", TimeoutError("The read operation timed out"), "unreachable", False),
+        ("a timeout while sending", urllib.error.URLError(TimeoutError("timed out")), "unreachable", False),
+        ("a connection lost", ConnectionResetError(54, "reset"), "unreachable", False),
+        ("a malformed answer", b"{not json", "unreachable", False),
+        ("a gateway's timeout", http(504, "upstream timed out"), "http_error", False),
+        ("a server error", http(503, "unavailable"), "http_error", False),
+        ("moderation of what was sent", http(403, "your input was flagged"), "http_error", False))
+    for what, chat, sub, want in calls:
+        got, opened = caller_says(ask, chat)
+        if got.get("subtype") != sub or opened is not want:
+            fault("the caller, %s: %s, and %s the next route" % (what, got.get("subtype"),
+                                                                 "opened" if opened else "did not open"))
     with open(REGISTRY, encoding="utf-8") as f:
         reg = json.load(f)
     # A registry of three routes made here, so a switch of the live order never
@@ -2846,7 +2904,7 @@ def _check_routes():
     if not bad:
         print("ok: a reviewer's routes are walked in the registry's order, the next only when one was out before any "
               "model answered (%d cases); an unapproved, weaker, repeated or author's route is refused, and each of "
-              "%d loosenings was refused in both reviewers" % (len(OUT_CASES), len(ROUTE_WALK_LOOSENINGS)))
+              "%d loosenings was refused in both reviewers" % (len(OUT_CASES) + len(calls), len(ROUTE_WALK_LOOSENINGS)))
     return bad
 
 
@@ -3016,7 +3074,7 @@ def _check_registry(path=REGISTRY, quiet=False):
     # reviewer does not answer the commit stays unread and he is told, so no
     # reviewer role names a fallback. Its own routes are not one (his order, 26
     # December 2026): each is an approved reader of the same role at the same
-    # effort, and _check_routes holds when the next may be asked.
+    # effort, and _check_reviewer_routes holds when the next may be asked.
     owed = ((ORDINARY_ROLE, False), (RISKY_ROLE, False))
     got = {}
     for role, falls in owed:
@@ -10286,7 +10344,7 @@ SELFTEST_PARTS = (
     ("board", ("_check_board_loosenings",),
      (".github/workflows/*", "README.md", "board/build.py", "board/middleware.js")),
     ("reviewers", ("_check_evidence", "_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
-                   "_check_routes",
+                   "_check_reviewer_routes",
                    "_check_attempt_loosenings"),
      (".github/workflows/review-product.yml", ".github/workflows/review.yml", "AGENTS.md", "CHARTER.md",
       "HOW-WE-BUILD.md", "README.md", "check.sh", "library/deploy.md", "library/reviewer.md",

@@ -15,7 +15,7 @@
       "interface": "claude-code",
       "credential": "CLAUDE_CODE_OAUTH_TOKEN",
       "funding": "plan",
-      "note": "The same pinned tool on a Claude subscription's allowance, held as the secret CLAUDE_CODE_OAUTH_TOKEN. reviewer-risky names it as its last route (his order, 26 December 2026)."
+      "note": "The same pinned tool on a Claude subscription's allowance, held as the secret CLAUDE_CODE_OAUTH_TOKEN. reviewer-risky names it as its second route, after the Console credit and before OpenRouter's cash (his order, 26 December 2026)."
     },
     "openrouter": {
       "interface": "openai-compatible",
@@ -102,7 +102,7 @@
     },
     "claude-sonnet-5": {
       "name": "Claude Sonnet 5",
-      "provider": "anthropic",
+      "provider": "anthropic-plan",
       "open_weight": false,
       "status": "active",
       "efforts": ["low", "medium", "high", "xhigh", "max"],
@@ -122,7 +122,7 @@
       },
       "max_output_tokens": 64000,
       "limits_note": "The price is the list price of all five of its endpoints. They write up to 128,000 tokens; 64,000 is the ceiling held here, near twice the longest risky read on record (33,723, on #465).",
-      "note": "The same model as claude-sonnet-5, reached through OpenRouter: a route for reviewer-risky when the Console credit is out, not another reader. Not yet called through this registry; the canary after the merge that lists it is its first call if the credit is still out.",
+      "note": "The same model as claude-sonnet-5, reached through OpenRouter: reviewer-risky's last route, when the Console credit and the Claude subscription are both out, not another reader. Not yet called through this registry; the canary after the merge that lists it is its first call if both are out.",
       "checked": "2026-12-26",
       "source": "https://openrouter.ai/api/v1/models and https://openrouter.ai/api/v1/models/anthropic/claude-sonnet-5/endpoints, read on 26 December 2026"
     },
@@ -298,14 +298,15 @@
       "use": "Reads every ordinary change: pages and ordinary code (decision 0008, rule 2), on GLM 5.3 Flash since the bake-off of 9 October 2026 (his ask that day: \"find the most capable model for price and performance\"; the cheapest arm that caught every defect GLM 5.3 caught, with no more false blockers; the scores are on the pull request that switched it). Nothing stands behind it: if it does not answer, the commit stays unread and the Chairman is told."
     },
     "reviewer-risky": {
+      "provider": "anthropic",
       "model": "claude-sonnet-5",
       "then": [
-        {"provider": "openrouter", "model": "anthropic/claude-sonnet-5"},
-        {"provider": "anthropic-plan", "model": "claude-sonnet-5"}
+        {"provider": "anthropic-plan", "model": "claude-sonnet-5"},
+        {"provider": "openrouter", "model": "anthropic/claude-sonnet-5"}
       ],
       "effort": "high",
       "fallback": null,
-      "use": "Reads every change in a risky class (decision 0008, rule 1), as a selection like every read since decision 0018, at high, on the model named here from approved_reviewers, on the routes named here, in order: the Console API credit first, then OpenRouter under the weekly cash limit, then the Claude subscription (his order of 26 December 2026, which replaces the credit-only half of his ruling of 23 December). The next route is asked only when one was out before any model answered; reordering or replacing a route is an edit to `model`, `provider` and `then`. Claude Sonnet 5 holds it since 25 December 2026, the second model on its approved list: coder-max took Claude Sonnet 5.5 on 24 December, and a risky change a builder wrote is never read by the builder's own model. Claude Sonnet 5.5 held it from 23 December until then. Claude Sonnet 5's first read in this role is the first risky read after the switch; until that read answers, the assignment is not proved on the reviewer environment's key. Rare still holds: the risky list is the six classes and decision 0008's two prerequisites, and nothing else (review-gate.py, RISK_ARMS). A blocking finding the CTO disputes goes to the Chairman, never into a third round. No other role stands behind it: if no route answers, the commit stays unread and the Chairman is told."
+      "use": "Reads every change in a risky class (decision 0008, rule 1), as a selection like every read since decision 0018, at high, on the model named here from approved_reviewers, on the routes named here, in order: the Console API credit first, then the Claude subscription, then OpenRouter under the weekly cash limit, last (his order of 26 December 2026, which replaces the credit-only half of his ruling of 23 December). The next route is asked only when one was out before any model answered; reordering or replacing a route is an edit to `model`, `provider` and `then`. Claude Sonnet 5 holds it since 25 December 2026, the second model on its approved list: coder-max took Claude Sonnet 5.5 on 24 December, and a risky change a builder wrote is never read by the builder's own model. Claude Sonnet 5.5 held it from 23 December until then. Claude Sonnet 5's first read in this role is the first risky read after the switch; until that read answers, the assignment is not proved on the reviewer environment's key. Rare still holds: the risky list is the six classes and decision 0008's two prerequisites, and nothing else (review-gate.py, RISK_ARMS). A blocking finding the CTO disputes goes to the Chairman, never into a third round. No other role stands behind it: if no route answers, the commit stays unread and the Chairman is told."
     },
     "reviewer-frontend": {
       "model": "moonshotai/kimi-k3",

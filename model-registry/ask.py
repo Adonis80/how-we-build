@@ -92,6 +92,7 @@ until a shape line shows it, so #115 is not closed by this file.
 import json
 import os
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -783,13 +784,25 @@ def record_close(ledger, attempt, rc, answer_file):
 
 
 # WHEN THE NEXT ROUTE MAY BE ASKED (his order, 26 December 2026): only when this
-# one was out and no model had begun to answer. A timeout, an empty or malformed
-# answer, a wrong model and any verdict stay with the route that gave them, so a
-# second reader is never asked because of what the first one said.
-ROUTE_OUT = ("budget_refused", "provider_limit", "no_credential", "unreachable", "http_error")
+# one was out before any model answered: its credit, quota or limit spent, its key
+# or billing refused, or no connection made at all (refused, or no such host).
+# Once a request may have reached a model it may be paid for, so a timeout, a
+# lost connection, a server error, an empty or malformed answer, a wrong model
+# and any verdict stay with the route that gave them: one read is never paid for
+# twice, nor a second reader asked because of what the first one said.
+ROUTE_OUT = ("budget_refused", "provider_limit", "no_credential")
+# This caller's own HTTP refusals that mean the same: the key, the billing, the quota.
+HTTP_OUT = (401, 402, 403, 429)
 TOOL_OUT = re.compile(r"credit balance|insufficient credits|usage limit|session limit|weekly limit|hit your .{0,20}limit|"
-                      r"limit reached|quota|rate.?limit|overloaded|unauthori[sz]ed|authentication|oauth token|"
-                      r"invalid.{0,20}(?:token|key)|\b(?:401|402|403|429|529)\b", re.I)
+                      r"limit reached|quota|rate.?limit|unauthori[sz]ed|authentication|oauth token|"
+                      r"invalid.{0,20}(?:token|key)|\b(?:401|402|403|429)\b|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|"
+                      r"connection refused", re.I)
+TOOL_SENT = re.compile(r"time[d-]?.?out|ETIMEDOUT|ECONNRESET|socket hang up", re.I)
+
+
+def never_connected(e):
+    """True when the connection was refused or the host had no address, so no request left."""
+    return isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror))
 
 
 def unavailable(rc, answer_file, err_file):
@@ -797,17 +810,24 @@ def unavailable(rc, answer_file, err_file):
     if rc in (0, 124, 137):
         return False
     try:
-        with open(answer_file, encoding="utf-8") as f:
-            obj = json.load(f)
-    except (OSError, ValueError):
+        with open(answer_file, encoding="utf-8", errors="replace") as f:
+            raw = f.read()
+    except OSError:
+        raw = ""
+    try:
+        obj = json.loads(raw) if raw.strip() else {}
+    except ValueError:
         obj = None
-    obj = obj if isinstance(obj, dict) else {}
+    if not isinstance(obj, dict):
+        return False  # something came back, and it is malformed
     usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else {}
     said = obj.get("result") if isinstance(obj.get("result"), str) else ""
     if usage.get("output_tokens") or obj.get("structured_output") or answers(said)[0] or REFUSAL_SAID.search(said):
         return False
     if obj.get("subtype") in ROUTE_OUT:
         return True
+    if obj.get("subtype") in ("http_error", "unreachable"):
+        return obj.get("route_out") is True  # this caller's own word, set where it saw the failure
     if obj and obj.get("is_error") is not True:
         return False
     # The caller's own refusals each carry a subtype, and one not listed above
@@ -819,7 +839,7 @@ def unavailable(rc, answer_file, err_file):
             said += "\n" + f.read()[-4000:]
     except OSError:
         pass
-    return bool(TOOL_OUT.search(said))
+    return bool(TOOL_OUT.search(said)) and not TOOL_SENT.search(said)
 
 
 def unsent(ledger):
@@ -1110,10 +1130,12 @@ def main(argv):
         if e.code == 402 or limited("", said):
             return out({"is_error": True, "subtype": "provider_limit",
                         "result": "budget refused: the key's own limit at the provider refused the request"}, 1)
-        return out({"is_error": True, "subtype": "http_error",
+        # A 403 that names moderation is a judgment of what was sent, not of the key.
+        refused = e.code in HTTP_OUT and not re.search(r"moderat|flagged", str(said), re.I)
+        return out({"is_error": True, "subtype": "http_error", "route_out": refused,
                     "result": "HTTP %s from %s: %s" % (e.code, got["provider"], said)}, 1)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        return out({"is_error": True, "subtype": "unreachable",
+        return out({"is_error": True, "subtype": "unreachable", "route_out": never_connected(e),
                     "result": "%s could not be reached: %s" % (got["provider"], e)}, 1)
     # What the provider returned is kept before a word of it is parsed (A).
     usage = resp.get("usage") if isinstance(resp, dict) else None

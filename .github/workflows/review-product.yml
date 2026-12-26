@@ -1263,10 +1263,11 @@ jobs:
           # One review, with one reserved second call: an empty answer OR a
           # pure request for complete missing evidence, never both.
           # THE NEXT ROUTE, ONLY WHEN THIS ONE WAS OUT (his order, 26 December
-          # 2026: the credit first, then his other models or subscriptions, and
-          # never one provider waited on). The registry gives the order; the
-          # caller says whether the route was out before any model answered. An
-          # answer of any kind, a timeout or no time left ends the walk, so no
+          # 2026: the credit first, and never one provider waited on). The
+          # registry gives the order; the caller says whether the route was out
+          # before any model answered. An answer of any kind, a malformed one, a
+          # timeout, a lost connection or no time left ends the walk, so no read
+          # is paid for twice and no
           # second reader is asked because of what the first one said, and the
           # recovery call below stays with the route that answered.
           next_route() {
