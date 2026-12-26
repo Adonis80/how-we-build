@@ -547,7 +547,9 @@ jobs:
           # most $2 seconds. The model and the effort are the registry's, so a
           # switch touches model-registry/registry.json alone. A read that cannot
           # start leaves a subtype `why()` names, never a default.
-          role=$ROLE model=unknown effort=$EFFORT
+          # `route` is which of the role's routes is asked: its own model first,
+          # then each the registry names after it, in order.
+          role=$ROLE model=unknown effort=$EFFORT route=1 provider=unknown
           # ONE RECORD PER ATTEMPT (decision 0014, A): opened in this ledger just
           # before a request is sent, so a route refused here opens none; the
           # caller keeps what the provider returned before it parses a word;
@@ -572,39 +574,39 @@ jobs:
           }
           ask() {
             role=$1
-            { m=$(resolve "$role" model) && i=$(resolve "$role" interface) && e=$(resolve "$role" effort); } \
+            { m=$(resolve "$role" model "${route:-1}") && i=$(resolve "$role" interface "${route:-1}") && e=$(resolve "$role" effort "${route:-1}") && p=$(resolve "$role" provider "${route:-1}"); } \
               || { model=unknown effort=unknown; printf '{"is_error":true,"subtype":"unresolved"}\n' > "$out"; : > "$err"; return 2; }
-            model=$m interface=$i effort=$e
+            model=$m interface=$i effort=$e provider=$p
             # A conversation role is a seat in a chat app, never called (decision
             # 0015): refused here, before any record, request or spend.
             case "$(resolve "$role" kind)" in callable) ;; *) printf '{"is_error":true,"subtype":"conversation_role"}\n' > "$out"; : > "$err"; return 2 ;; esac
             case "$effort" in max|high) ;; *) printf '{"is_error":true,"subtype":"no_effort"}\n' > "$out"; : > "$err"; return 2 ;; esac
-            echo "reading as $role: $model at effort $effort, for at most $2 s"
+            echo "reading as $role, route ${route:-1}: $model at effort $effort, for at most $2 s"
             local r=0 n=""
             case "$interface" in
               claude-code)
                 # THE KEY IS THE ONE THE REGISTRY NAMES, AND THE TOOL IS GIVEN NO OTHER
                 # (his ruling, 23 December 2026: funding routes are swapped in the
                 # registry, never silently). The provider's `credential` says which of
-                # the two keys this tool takes; the other is dropped from the job, which
-                # reads one role through one route, so a read cannot fall through to a
-                # route nobody chose. And a
+                # the two keys this tool takes; the other is kept from the tool's own
+                # environment, so a read never reaches a route by a key left lying: the
+                # next route is asked only by `next_route` below, by name. And a
                 # read whose funding is not a live credit or a plan's allowance is
                 # refused before it is sent: a lapsed credit is paid use, and this
                 # route has no cash check to admit it.
-                local cred; cred=$(resolve "$role" credential) || cred=""
+                local cred drop=""; cred=$(resolve "$role" credential "${route:-1}") || cred=""
                 case "$cred" in
-                  ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;
-                  CLAUDE_CODE_OAUTH_TOKEN) unset ANTHROPIC_API_KEY ;;
+                  ANTHROPIC_API_KEY) drop=CLAUDE_CODE_OAUTH_TOKEN ;;
+                  CLAUDE_CODE_OAUTH_TOKEN) drop=ANTHROPIC_API_KEY ;;
                   *) cred=NO_SUCH_KEY ;;
                 esac
                 [ -n "${!cred:-}" ] || { printf '{"is_error":true,"subtype":"no_credential"}\n' > "$out"; : > "$err"; return 2; }
-                case "$(python3 "$reg/ask.py" billing "$model" "$interface")" in
+                case "$(python3 "$reg/ask.py" billing "$model" "$interface" "$provider")" in
                   credit|plan) ;;
                   *) printf '{"is_error":true,"subtype":"budget_refused"}\n' > "$out"; : > "$err"; return 2 ;;
                 esac
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
-                timeout --kill-after=60s "${2}s" claude -p \
+                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
+                timeout --kill-after=60s "${2}s" env -u "$drop" claude -p \
                   --model "$model" \
                   --effort "$effort" \
                   --tools "" \
@@ -619,8 +621,8 @@ jobs:
                   < /tmp/prompt.txt > "$out" 2> "$err" || r=$? ;;
               openai-compatible)
                 # The spending check runs inside the caller, before its request.
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
-                ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" \
+                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider") || { printf '{"is_error":true,"subtype":"no_ledger"}\n' > "$out"; return 2; }
+                ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" READ_ROUTE="${route:-1}" \
                   timeout --kill-after=60s "${2}s" python3 "$reg/ask.py" "$reg/registry.json" "$role" /tmp/system.txt "$schema" "$2" \
                   < /tmp/prompt.txt > "$out" 2> "$err" || r=$? ;;
               *) printf '{"is_error":true,"subtype":"no_interface"}\n' > "$out"; : > "$err"; return 2 ;;
@@ -654,8 +656,28 @@ jobs:
           began=$(date +%s)
           # One review, with one reserved second call: an empty answer OR a
           # pure request for complete missing evidence, never both.
-          rc=0
-          ask "$ROLE" "$left" || rc=$?
+          # THE NEXT ROUTE, ONLY WHEN THIS ONE WAS OUT (his order, 26 December
+          # 2026: the credit first, then his other models or subscriptions, and
+          # never one provider waited on). The registry gives the order; the
+          # caller says whether the route was out before any model answered. An
+          # answer of any kind, a timeout or no time left ends the walk, so no
+          # second reader is asked because of what the first one said, and the
+          # recovery call below stays with the route that answered.
+          next_route() {
+            local n
+            n=$(resolve "$ROLE" routes 2>/dev/null) || n=1
+            [ "${route:-1}" -lt "${n:-1}" ] || return 1
+            python3 "$reg/ask.py" unavailable "$rc" "$out" "$err" || return 1
+            left=$(( STARTED + limit * 60 - $(date +%s) ))
+            [ "$left" -ge 60 ] || return 1
+            route=$((${route:-1} + 1))
+            echo "that route was out; asking route $route of $n"
+          }
+          while :; do
+            rc=0
+            ask "$ROLE" "$left" || rc=$?
+            if [ "$rc" -eq 0 ] || ! next_route; then break; fi
+          done
           [ "$rc" -ne 0 ] || derive
           verdict_of() { jq -r '.result // empty' "$out" 2>/dev/null | jq -r '.verdict // empty' 2>/dev/null || true; }
           subtype_of() { jq -r '.subtype // empty' "$out" 2>/dev/null || true; }
@@ -702,7 +724,7 @@ jobs:
           tin=$(jq -r '[.usage.input_tokens, .usage.cache_creation_input_tokens, .usage.cache_read_input_tokens] | map(numbers) | if length > 0 then add else "unknown" end' "$usage_out" 2>/dev/null || echo unknown)
           tout=$(jq -r '.usage.output_tokens | numbers' "$usage_out" 2>/dev/null || true)
           cost=$(jq -r '.total_cost_usd | numbers' "$usage_out" 2>/dev/null || true)
-          spend="class $CLASS, role $role, model $model, effort $effort, $read_bytes bytes and $tin tokens in, ${tout:-unknown} tokens out, cost ${cost:-unknown} USD, $((took / 60)) min $((took % 60)) s"
+          spend="class $CLASS, role $role, model $model, effort $effort, $read_bytes bytes and $tin tokens in, ${tout:-unknown} tokens out, cost ${cost:-unknown} USD, $((took / 60)) min $((took % 60)) s; route ${route:-1}, ${provider:-unknown}"
           # Every attempt, the cash of all of them, the plan's apart, and how
           # many are unresolved (decision 0014, A), and the pages the read was
           # given, which the context pilot is judged on.

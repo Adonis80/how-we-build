@@ -176,41 +176,56 @@ jobs:
           for role in reviewer-main reviewer-risky; do
             model=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" model) || fail "the registry could not resolve $role"
             effort=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" effort) || fail "the registry could not resolve $role"
-            interface=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" interface) || fail "the registry could not resolve $role"
             case " $done_ " in *" $model@$effort "*) continue ;; esac
             done_="$done_ $model@$effort"
-            echo "asking $role: $model at effort $effort${PROBE:+, probe $PROBE}"
-            rc=0
-            case "$interface" in
-              openai-compatible)
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface")
-                ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" CANARY_PROBE="${PROBE:-}" \
-                  timeout --kill-after=30s 300s python3 "$reg/ask.py" "$reg/registry.json" "$role" "$t/system.txt" "$schema" 300 \
-                  < "$t/prompt.txt" > "$out" 2> "$err" || rc=$? ;;
-              claude-code)
-                # The Console API credit, through the pinned tool with every tool off, as
-                # review.yml reads; a probe adds no limit to it.
-                # The key the registry names for this role and no other, and only on a
-                # live credit or a plan's allowance, as review.yml's ask() holds it.
-                cred=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" credential) || fail "the registry could not resolve $role"
-                case "$cred" in
-                  ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;
-                  CLAUDE_CODE_OAUTH_TOKEN) unset ANTHROPIC_API_KEY ;;
-                  *) fail "$role is served through claude-code with $cred, a key this tool does not take" ;;
-                esac
-                [ -n "${!cred:-}" ] || fail "$role is served through claude-code and the reviewer environment holds no $cred"
-                case "$(python3 "$reg/ask.py" billing "$model" "$interface")" in
-                  credit|plan) ;;
-                  *) fail "$role would be paid for: its funding is not a live credit or a plan's allowance" ;;
-                esac
-                n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface")
-                timeout --kill-after=30s 300s claude -p --model "$model" --effort "$effort" --tools "" --restricted \
-                  --strict-mcp-config --disable-slash-commands --no-session-persistence --permission-prompts none \
-                  --output-format json --json-schema "$schema" --system-prompt "$(cat "$t/system.txt")" \
-                  < "$t/prompt.txt" > "$out" 2> "$err" || rc=$? ;;
-              *) fail "$role is served through $interface, which the canary does not ask" ;;
-            esac
-            python3 "$reg/ask.py" record close "$ledger" "$n" "$rc" "$out" || true
+            # THE ROLE'S ROUTES, IN THE REGISTRY'S ORDER, as both reviewers walk them (his
+            # order, 26 December 2026): the next only when this one was out before any
+            # model answered, by the caller's own test.
+            routes=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" routes) || fail "the registry could not resolve $role"
+            route=1
+            while :; do
+              model=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" model "$route") || fail "the registry could not resolve $role"
+              interface=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" interface "$route") || fail "the registry could not resolve $role"
+              provider=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" provider "$route") || fail "the registry could not resolve $role"
+              echo "asking $role, route $route of $routes: $model at effort $effort${PROBE:+, probe $PROBE}"
+              rc=0 n=""
+              : > "$err"
+              case "$interface" in
+                openai-compatible)
+                  n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider")
+                  ATTEMPTS="$ledger" ATTEMPT="$n" INFLIGHT="$(inflight)" CANARY_PROBE="${PROBE:-}" READ_ROUTE="$route" \
+                    timeout --kill-after=30s 300s python3 "$reg/ask.py" "$reg/registry.json" "$role" "$t/system.txt" "$schema" 300 \
+                    < "$t/prompt.txt" > "$out" 2> "$err" || rc=$? ;;
+                claude-code)
+                  # The registry's key for this route, through the pinned tool with every tool
+                  # off, as review.yml reads; a probe adds no limit to it.
+                  # The key the registry names for this route and no other, and only on a
+                  # live credit or a plan's allowance, as review.yml's ask() holds it.
+                  cred=$(python3 "$reg/resolve.py" "$reg/registry.json" "$role" credential "$route") || fail "the registry could not resolve $role"
+                  case "$cred" in
+                    ANTHROPIC_API_KEY) drop=CLAUDE_CODE_OAUTH_TOKEN ;;
+                    CLAUDE_CODE_OAUTH_TOKEN) drop=ANTHROPIC_API_KEY ;;
+                    *) fail "$role is served through claude-code with $cred, a key this tool does not take" ;;
+                  esac
+                  paid=$(python3 "$reg/ask.py" billing "$model" "$interface" "$provider")
+                  if [ -z "${!cred:-}" ]; then
+                    printf '{"is_error":true,"subtype":"no_credential","result":"the reviewer environment holds no key for this route"}\n' > "$out"; rc=2
+                  elif [ "$paid" != credit ] && [ "$paid" != plan ]; then
+                    printf '{"is_error":true,"subtype":"budget_refused","result":"this route is not a live credit or a plan allowance"}\n' > "$out"; rc=2
+                  else
+                    n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider")
+                    timeout --kill-after=30s 300s env -u "$drop" claude -p --model "$model" --effort "$effort" --tools "" --restricted \
+                      --strict-mcp-config --disable-slash-commands --no-session-persistence --permission-prompts none \
+                      --output-format json --json-schema "$schema" --system-prompt "$(cat "$t/system.txt")" \
+                      < "$t/prompt.txt" > "$out" 2> "$err" || rc=$?
+                  fi ;;
+                *) fail "$role is served through $interface, which the canary does not ask" ;;
+              esac
+              [ -z "$n" ] || python3 "$reg/ask.py" record close "$ledger" "$n" "$rc" "$out" || true
+              if [ "$rc" -eq 0 ] || [ "$route" -ge "$routes" ] || ! python3 "$reg/ask.py" unavailable "$rc" "$out" "$err"; then break; fi
+              echo "that route was out; asking the next"
+              route=$((route + 1))
+            done
             # The answer as the model wrote it, kept before the verdict replaces it:
             # the fixture is public, so its answer is printed when no verdict comes
             # of it, and the next red canary says what was malformed (#169, 4 Nov).

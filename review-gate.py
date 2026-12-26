@@ -1347,7 +1347,7 @@ def _call(text):
 # the minutes after it are left for the verdict to be signed. `why()` and the
 # deadline are run here, not read: each way a read can end below must be named,
 # on one line, or the step has lost it.
-READ_CALL = 'timeout --kill-after=60s "${2}s" claude -p \\'
+READ_CALL = 'timeout --kill-after=60s "${2}s" env -u "$drop" claude -p \\'
 READ_LIMIT = re.compile(r"^\s*limit=(\d+)\s*$", re.M)
 READ_MARGIN = 5
 READ_START = 'echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"'
@@ -2687,6 +2687,169 @@ ROUTE_LOOSENINGS = (
 )
 
 
+# THE ROUTES OF ONE REVIEWER (his order, 26 December 2026: "The rulebook should
+# not be locked into one reviewer", his credit first). The registry orders them;
+# the next is asked only when the one before was out with no model's answer.
+# (what the route left: exit, answer, stderr; whether the next may be asked).
+_NO = '{"is_error":true,"result":"%s","usage":{"output_tokens":%d}}'
+OUT_CASES = (
+    ("the credit spent", 1, _NO % ("Credit balance is too low", 0), "", True),
+    ("the plan's limit reached", 1, _NO % ("You've hit your session limit", 0), "", True),
+    ("the key refused, said on stderr alone", 1, "", "Error: 401 unauthorized", True),
+    ("a paid read refused before sending", 2, '{"is_error":true,"subtype":"budget_refused"}', "", True),
+    ("no key for the route", 2, '{"is_error":true,"subtype":"no_credential"}', "", True),
+    ("the provider refusing", 1, '{"is_error":true,"subtype":"http_error","result":"HTTP 503"}', "", True),
+    ("a verdict", 0, '{"result":"{}"}', "", False),
+    ("a timeout", 124, "", "rate limit", False),
+    ("a killed read", 137, "", "rate limit", False),
+    ("an empty answer", 1, '{"is_error":true,"subtype":"no_verdict"}', "", False),
+    ("another model's answer", 1, '{"is_error":true,"subtype":"wrong_model"}', "", False),
+    ("no ledger to record on", 2, '{"is_error":true,"subtype":"no_ledger"}', "rate limit", False),
+    ("a limit met after the model began", 1, _NO % ("You've hit your session limit", 40), "", False),
+    ("findings beside a limit", 1, json.dumps({"is_error": True, "result": '{"findings":[],"review":"x"} rate limit'}), "", False),
+    ("a refusal beside a limit", 1, json.dumps({"is_error": True, "result": '"severity": "blocking" credit balance'}), "", False),
+    ("a failure nobody can name", 1, "", "segfault", False),
+)
+ROUTE_WALK = ("next_route() {", 'if [ "$rc" -eq 0 ] || ! next_route; then break; fi')
+ROUTE_WALK_LOOSENINGS = (
+    ("the next route asked whatever the first said", lambda t: t.replace('python3 "$reg/ask.py" unavailable "$rc" "$out" "$err" || return 1', "true", 1)),
+    ("the routes never walked", lambda t: t.replace(ROUTE_WALK[1], "break", 1)),
+    ("the plan's key dropped for good", lambda t: t.replace("ANTHROPIC_API_KEY) drop=CLAUDE_CODE_OAUTH_TOKEN ;;", "ANTHROPIC_API_KEY) drop=X; unset CLAUDE_CODE_OAUTH_TOKEN ;;", 1)),
+)
+
+
+def walk_says(text, reg, tool):
+    """Run the file's real `ask()` and route walk on `reg` with a fake tool: (exit, [(provider's funding, outcome)])."""
+    fn = _block(text, lambda l: l == "ask() {", lambda l: l == "}")
+    nxt = _block(text, lambda l: l == ROUTE_WALK[0], lambda l: l == "}")
+    i = text.find("          while :; do\n            rc=0\n            ask ")
+    j = text.find("          done\n", i)
+    if not fn or not nxt or i < 0 or j < 0:
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        for f in (CALLER, RESOLVER):
+            shutil.copy(f, d)
+        with open(os.path.join(d, "registry.json"), "w", encoding="utf-8") as f:
+            json.dump(reg, f)
+        for name in ("prompt.txt", "system.txt"):
+            open(os.path.join(d, name), "w").write("x")
+        os.mkdir(os.path.join(d, "bin"))
+        with open(os.path.join(d, "bin", "claude"), "w") as f:
+            f.write("#!/usr/bin/env bash\ncat > /dev/null\n" + tool)
+        os.chmod(os.path.join(d, "bin", "claude"), 0o755)
+        script = "\n".join(['set -euo pipefail; t=%s; reg=$t out=$t/resp.json err=$t/err.txt ledger=$t/attempts.jsonl' % shlex.quote(d),
+                            "schema='{}' limit=50 STARTED=$(date +%s) left=600 route=1 ROLE=" + RISKY_ROLE + '; : > "$ledger"',
+                            'resolve() { python3 "$reg/resolve.py" "$reg/registry.json" "$@"; }', "inflight() { echo 0; }"]
+                           + [l.replace("/tmp/", d + "/") for l in fn + nxt + text[i:j].splitlines()] + ["done", 'echo "rc=$rc"'])
+        env = dict(os.environ, PATH=os.path.join(d, "bin") + os.pathsep + os.environ.get("PATH", ""),
+                   ANTHROPIC_API_KEY="a", CLAUDE_CODE_OAUTH_TOKEN="o", OPENROUTER_API_KEY="")
+        try:
+            p = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60, env=env)
+            spec = importlib.util.spec_from_file_location("ask_for_routes", CALLER)
+            ask = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(ask)
+            got = ask.attempts(os.path.join(d, "attempts.jsonl"))
+        except (OSError, subprocess.SubprocessError):
+            return None
+    m = re.search(r"^rc=(\d+)$", p.stdout, re.M)
+    return (int(m.group(1)) if m else None), [(a.get("billing"), a.get("outcome", "").split(":")[0]) for a in got]
+
+
+def walk_faults(text, reg):
+    lost = []
+    spent = '[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || { echo \'%s\'; exit 1; }\n' % (_NO % ("Credit balance is too low", 0))
+    answered = "echo '{\"result\":\"{}\"}'\n"
+    for what, tool, want in (
+            ("the credit spent and no key for the second route, the third answering", spent + answered,
+             (0, [("credit", "failed"), ("cash", "not sent"), ("plan", "answered")])),
+            ("the first route answering", answered, (0, [("credit", "answered")])),
+            ("the first route's answer unusable", 'echo \'{"is_error":true,"subtype":"no_verdict"}\'; exit 1\n',
+             (1, [("credit", "failed")]))):
+        got = walk_says(text, reg, tool)
+        if got != want:
+            lost.append("%s: expected %r (got %r)" % (what, want, got))
+    return lost
+
+
+def _check_routes():
+    bad = 0
+
+    def fault(what):
+        nonlocal bad
+        bad += 1
+        print("  routes: " + what)
+    mods = []
+    for name, path in (("ask_routes", CALLER), ("resolve_routes", RESOLVER)):
+        spec = importlib.util.spec_from_file_location(name, path)
+        mods.append(importlib.util.module_from_spec(spec))
+        spec.loader.exec_module(mods[-1])
+    ask, resolve = mods
+    with tempfile.TemporaryDirectory() as d:
+        for what, rc, answer, err, want in OUT_CASES:
+            a, e = os.path.join(d, "a"), os.path.join(d, "e")
+            open(a, "w").write(answer)
+            open(e, "w").write(err)
+            if ask.unavailable(rc, a, e) is not want:
+                fault("%s %s the next route" % (what, "did not open" if want else "opened"))
+    with open(REGISTRY, encoding="utf-8") as f:
+        reg = json.load(f)
+    # A registry of three routes made here, so a switch of the live order never
+    # moves these cases: the credit, a paid route, then the plan.
+    first, other, author = "walk-a", "walk-b", "walk-author"
+    base = json.loads(json.dumps(reg))
+    base["providers"]["anthropic"]["funding_expires"] = "2999-12-31"
+    line = {"status": "active", "efforts": ["high"], "checked": "2026-12-26", "source": "a made-up model"}
+    base["models"].update({first: dict(line, name="Walk", provider="anthropic"),
+                           other: dict(line, name="Walk", provider="openrouter"),
+                           author: dict(line, name="Walk author", provider="openrouter")})
+    base["approved_reviewers"][RISKY_ROLE] = [first, other]
+    role = {"model": first, "effort": "high", "fallback": None,
+            "then": [{"provider": "openrouter", "model": other}, {"provider": "anthropic-plan", "model": first}]}
+    base["roles"][RISKY_ROLE] = role
+    if resolve.check(base):
+        fault("a sound list of routes was refused: %s" % resolve.check(base))
+    swapped = json.loads(json.dumps(base))
+    swapped["roles"][RISKY_ROLE].update(model=other, then=[{"provider": "anthropic-plan", "model": first},
+                                                         {"provider": "anthropic", "model": first}])
+    if resolve.check(swapped) or [resolve.resolve(swapped, RISKY_ROLE, n)["provider"] for n in (1, 2, 3)] != [
+            "openrouter", "anthropic-plan", "anthropic"]:
+        fault("the order was not switched by the registry alone")
+
+    def bent(change):
+        r = json.loads(json.dumps(base))
+        change(r, r["roles"][RISKY_ROLE])
+        return r
+    for what, change in (
+            ("a route on a model nobody approved", lambda r, e: r["approved_reviewers"].update({RISKY_ROLE: [first]})),
+            ("a route on a blocked model", lambda r, e: r["models"][other].update(status="blocked")),
+            ("a route on a model that cannot read at the role's effort", lambda r, e: r["models"][other].update(efforts=["low"])),
+            ("one provider named twice", lambda r, e: e["then"].append({"provider": "openrouter", "model": other})),
+            ("a provider that cannot serve the model", lambda r, e: e["then"][0].update(model=first)),
+            ("a route that is no route", lambda r, e: e.update(then=[RISKY_ROLE])),
+            ("a route with its own effort", lambda r, e: e["then"][0].update(effort="low")),
+            ("a route on a model that writes what it reads",
+             lambda r, e: (e["then"][0].update(model=author), r["approved_reviewers"][RISKY_ROLE].append(author),
+                           r["roles"]["coder-max"].update(model=author, effort="high"))),
+            ("routes on a role that is no reviewer", lambda r, e: r["roles"]["coder-max"].update(then=e["then"]))):
+        if not resolve.check(bent(change)):
+            fault("the registry passed with " + what)
+    if len(resolve.routes(reg, RISKY_ROLE, reg["roles"][RISKY_ROLE])) > 1 and resolve.check(reg):
+        fault("the live routes do not resolve")
+    for path in (REVIEW_WORKFLOW, PRODUCT_WORKFLOW):
+        text = _read(path)
+        for f in walk_faults(text, base):
+            fault("%s, %s" % (path, f))
+        for what, loosen in ROUTE_WALK_LOOSENINGS:
+            changed = loosen(text)
+            if changed == text or not walk_faults(changed, base):
+                fault("%s: the loosening %r %s" % (path, what, "no longer applies" if changed == text else "passed"))
+    if not bad:
+        print("ok: a reviewer's routes are walked in the registry's order, the next only when one was out before any "
+              "model answered (%d cases); an unapproved, weaker, repeated or author's route is refused, and each of "
+              "%d loosenings was refused in both reviewers" % (len(OUT_CASES), len(ROUTE_WALK_LOOSENINGS)))
+    return bad
+
+
 def _check_evidence():
     """A whole request or no change at all. No checkout code runs as evidence."""
     from pathlib import Path
@@ -2851,7 +3014,9 @@ def _check_registry(path=REGISTRY, quiet=False):
     # NOTHING STANDS BEHIND A REVIEWER (his rulings, 5 and 6 October 2026, which
     # his of 9 October amends for reviewer-risky alone, decision 0019): when the
     # reviewer does not answer the commit stays unread and he is told, so no
-    # reviewer role names a fallback.
+    # reviewer role names a fallback. Its own routes are not one (his order, 26
+    # December 2026): each is an approved reader of the same role at the same
+    # effort, and _check_routes holds when the next may be asked.
     owed = ((ORDINARY_ROLE, False), (RISKY_ROLE, False))
     got = {}
     for role, falls in owed:
@@ -2913,7 +3078,7 @@ def _check_registry(path=REGISTRY, quiet=False):
         except resolve.Unresolved:
             pass
     if not bad and not quiet:
-        print("ok: the registry resolves %s at %s and %s at %s, with nothing behind them; a "
+        print("ok: the registry resolves %s at %s and %s at %s, with no other role behind them; a "
               "switch is one edit to %s, and an unknown role or a blocked model fails closed"
               % (ORDINARY_ROLE, REVIEW_EFFORTS[ORDINARY_ROLE], RISKY_ROLE, REVIEW_EFFORTS[RISKY_ROLE], REGISTRY))
     return bad
@@ -4546,14 +4711,14 @@ def attempts_faults(text, path):
     return lost
 
 
-ATTEMPT_OPEN = 'n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface") || { printf \'{"is_error":true,"subtype":"no_ledger"}\\n\' > "$out"; return 2; }'
+ATTEMPT_OPEN = 'n=$(python3 "$reg/ask.py" record open "$ledger" "$role" "$model" "$interface" "$provider") || { printf \'{"is_error":true,"subtype":"no_ledger"}\\n\' > "$out"; return 2; }'
 
 
 ATTEMPT_LOOSENINGS = (
     ("call after failed attempt log", lambda t: t.replace(ATTEMPT_OPEN, ATTEMPT_OPEN.replace("return 2", "true"), 1)),
     ("stale answer after failed log", lambda t: t.replace(ATTEMPT_OPEN, ATTEMPT_OPEN.split(" || ")[0] + " || return 2", 1)),
     ("no record opened", lambda t: t.replace(ATTEMPT_OPEN, ":", 1)),
-    ("the other key left in the tool's reach", lambda t: t.replace("ANTHROPIC_API_KEY) unset CLAUDE_CODE_OAUTH_TOKEN ;;", "ANTHROPIC_API_KEY) ;;", 1)),
+    ("the other key left in the tool's reach", lambda t: t.replace("ANTHROPIC_API_KEY) drop=CLAUDE_CODE_OAUTH_TOKEN ;;", "ANTHROPIC_API_KEY) ;;", 1)),
     ("any key taken for the tool", lambda t: t.replace("*) cred=NO_SUCH_KEY ;;", "*) ;;", 1)),
     ("a paid read sent", lambda t: t.replace("                  credit|plan) ;;\n", "                  credit|plan|cash|unknown) ;;\n", 1)),
     ("a record never closed", lambda t: t.replace('[ -z "$n" ] || python3 "$reg/ask.py" record close', '[ -n "$n" ] || python3 "$reg/ask.py" record close', 1)),
@@ -10121,6 +10286,7 @@ SELFTEST_PARTS = (
     ("board", ("_check_board_loosenings",),
      (".github/workflows/*", "README.md", "board/build.py", "board/middleware.js")),
     ("reviewers", ("_check_evidence", "_check_read_loosenings", "_check_class_loosenings", "_check_route_loosenings",
+                   "_check_routes",
                    "_check_attempt_loosenings"),
      (".github/workflows/review-product.yml", ".github/workflows/review.yml", "AGENTS.md", "CHARTER.md",
       "HOW-WE-BUILD.md", "README.md", "check.sh", "library/deploy.md", "library/reviewer.md",

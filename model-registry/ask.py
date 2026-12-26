@@ -6,8 +6,9 @@
     ask.py incomplete ANSWER_FILE
     ask.py request ANSWER_FILE                          prints requested names, one a line; `?` for an unavailable name
     ask.py supplement ANSWER ROOT HEAD PROMPT SYSTEM [RULEBOOK]
-    ask.py record open LEDGER ROLE MODEL INTERFACE      prints the attempt's id
-    ask.py billing MODEL INTERFACE                      prints cash, credit, plan or unknown
+    ask.py record open LEDGER ROLE MODEL INTERFACE [PROVIDER]   prints the attempt's id
+    ask.py billing MODEL INTERFACE [PROVIDER]           prints cash, credit, plan or unknown
+    ask.py unavailable EXIT ANSWER_FILE ERR_FILE        exit 0 when the route was out and no model answered
     ask.py record close LEDGER ATTEMPT EXIT ANSWER_FILE
     ask.py record summary LEDGER
     ask.py record unsent LEDGER                         exit 0 when the job sent no request at all
@@ -646,7 +647,7 @@ OUTCOMES = {
 }
 
 
-def billing_of(model, interface, registry=None, today=None):
+def billing_of(model, interface, registry=None, today=None, provider=None):
     """Who pays for a read by `model`: its provider's own `funding` in the registry
     beside this file (his ruling, 23 December 2026). It is a label for the spend
     line and the cash check, not the money's route: which key a caller holds is
@@ -657,7 +658,8 @@ def billing_of(model, interface, registry=None, today=None):
     and cannot be read, or a listed model whose provider does not say who pays,
     is `unknown`, never a guess. Only where the registry knows nothing of the
     model, or there is no registry beside this file, does the interface tell it
-    as it did before."""
+    as it did before. `provider` is the route's own, where a role names one
+    for the model; without it, the model's."""
     path = registry or os.path.join(os.path.dirname(os.path.abspath(__file__)), "registry.json")
     if not os.path.exists(path):
         return BILLING.get(interface, "unknown")
@@ -667,7 +669,7 @@ def billing_of(model, interface, registry=None, today=None):
         models = reg["models"]
         if model not in models:
             return BILLING.get(interface, "unknown")
-        provider = reg["providers"][models[model]["provider"]]
+        provider = reg["providers"][provider or models[model]["provider"]]
         funding = provider["funding"]
         if funding == "credit":
             lapses = str(provider["funding_expires"])
@@ -741,10 +743,10 @@ def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0
 
 
-def record_open(ledger, role, model, interface, registry=None):
+def record_open(ledger, role, model, interface, registry=None, provider=None):
     n = str(len([e for e in _events(ledger) if e.get("event") == "open"]) + 1)
     if not log_event(ledger, {"attempt": n, "event": "open", "role": role, "model": model,
-                              "route": interface, "billing": billing_of(model, interface, registry)}):
+                              "route": interface, "billing": billing_of(model, interface, registry, provider=provider)}):
         raise OSError("attempt log unavailable")
     return n
 
@@ -778,6 +780,46 @@ def record_close(ledger, attempt, rc, answer_file):
     elif _number(obj.get("total_cost_usd")):
         event["cost"] = obj["total_cost_usd"]
     log_event(ledger, event)
+
+
+# WHEN THE NEXT ROUTE MAY BE ASKED (his order, 26 December 2026): only when this
+# one was out and no model had begun to answer. A timeout, an empty or malformed
+# answer, a wrong model and any verdict stay with the route that gave them, so a
+# second reader is never asked because of what the first one said.
+ROUTE_OUT = ("budget_refused", "provider_limit", "no_credential", "unreachable", "http_error")
+TOOL_OUT = re.compile(r"credit balance|insufficient credits|usage limit|session limit|weekly limit|hit your .{0,20}limit|"
+                      r"limit reached|quota|rate.?limit|overloaded|unauthori[sz]ed|authentication|oauth token|"
+                      r"invalid.{0,20}(?:token|key)|\b(?:401|402|403|429|529)\b", re.I)
+
+
+def unavailable(rc, answer_file, err_file):
+    """True when the route could not be used and nothing it returned is a model's answer."""
+    if rc in (0, 124, 137):
+        return False
+    try:
+        with open(answer_file, encoding="utf-8") as f:
+            obj = json.load(f)
+    except (OSError, ValueError):
+        obj = None
+    obj = obj if isinstance(obj, dict) else {}
+    usage = obj.get("usage") if isinstance(obj.get("usage"), dict) else {}
+    said = obj.get("result") if isinstance(obj.get("result"), str) else ""
+    if usage.get("output_tokens") or obj.get("structured_output") or answers(said)[0] or REFUSAL_SAID.search(said):
+        return False
+    if obj.get("subtype") in ROUTE_OUT:
+        return True
+    if obj and obj.get("is_error") is not True:
+        return False
+    # The caller's own refusals each carry a subtype, and one not listed above
+    # stays here. What is left is the pinned tool's, which says why in words.
+    if obj.get("subtype") not in (None, "", "success", "error_during_execution"):
+        return False
+    try:
+        with open(err_file, encoding="utf-8", errors="replace") as f:
+            said += "\n" + f.read()[-4000:]
+    except OSError:
+        pass
+    return bool(TOOL_OUT.search(said))
 
 
 def unsent(ledger):
@@ -959,15 +1001,17 @@ def main(argv):
     if len(argv) == 3 and argv[1] == "incomplete":
         incomplete_file(argv[2])
         return 0
-    if len(argv) == 4 and argv[1] == "billing":
+    if len(argv) == 5 and argv[1] == "unavailable":
+        return 0 if argv[2].isdigit() and unavailable(int(argv[2]), argv[3], argv[4]) else 1
+    if len(argv) in (4, 5) and argv[1] == "billing":
         # Who pays for a read by MODEL through INTERFACE, as the registry beside
         # this file says today: the word a caller refuses a paid read on.
-        print(billing_of(argv[2], argv[3]))
+        print(billing_of(argv[2], argv[3], provider=argv[4] if len(argv) == 5 else None))
         return 0
     if len(argv) >= 3 and argv[1] == "record":
-        if argv[2] == "open" and len(argv) == 7:
+        if argv[2] == "open" and len(argv) in (7, 8):
             try:
-                print(record_open(*argv[3:7]))
+                print(record_open(*argv[3:7], provider=argv[7] if len(argv) == 8 else None))
             except OSError:
                 return 1
             return 0
@@ -999,7 +1043,7 @@ def main(argv):
 
     try:
         reg = resolve.load(registry)
-        got = resolve.resolve(reg, role)
+        got = resolve.resolve(reg, role, int(os.environ.get("READ_ROUTE") or 1))
     except (OSError, ValueError, resolve.Unresolved) as e:
         return out({"is_error": True, "subtype": "unresolved", "result": str(e)}, 1)
     # A CONVERSATION ROLE IS NEVER CALLED (decision 0015): it is a seat in a chat
