@@ -102,7 +102,7 @@
     },
     "claude-sonnet-5": {
       "name": "Claude Sonnet 5",
-      "provider": "anthropic",
+      "provider": "anthropic-plan",
       "open_weight": false,
       "status": "active",
       "efforts": ["low", "medium", "high", "xhigh", "max"],
