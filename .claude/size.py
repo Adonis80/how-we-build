@@ -168,7 +168,9 @@ call runs before its first model turn is written (shown on 12 November 2026,
 #416: this repository's session and two of Hemz OS's were refused their first
 calls): a transcript that opens holding the session's first message and no
 model turn at all is a session at its start. The raw parser records zero
-there, but a live hook without a measured turn cannot establish headroom. The words of a
+there, but a live hook without a measured turn cannot establish headroom, so
+that call is refused and told to be made again, never that it is blind (on 29
+December 2026 a session told so stopped with its limit set and room left). The words of a
 `create_trigger` or `update_trigger` are checked all the same: they are in
 the call, not the transcript.
 
@@ -819,7 +821,7 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
     if refused:
         return refused
     if state is None:
-        msg = blind_message(blind or "the transcript could not be read")
+        msg = STARTING if blind is STARTING else blind_message(blind or "the transcript could not be read")
         if event == "PreToolUse":
             return None if blind_allows(tool_name, tool_input) else _deny(msg)
         if event == "PostToolUse":
@@ -876,6 +878,12 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
                     "additionalContext": f"size hook: live; boot {k} (transcript)"}}
     return None
+
+
+# A session's first call runs before its first model turn is written, so nothing can be measured yet. It is refused
+# all the same, but it is no blindness: the next call is measured. Told it was blind, a session stopped there for good.
+STARTING = ("size hook: this session's first model turn is not in the transcript yet, so its size cannot be measured. "
+            "This is the start of every session, not a stop and not a missing limit: make this call again now.")
 
 
 def blind_message(why):
@@ -938,7 +946,8 @@ def answer(h, note=NOTE, stops=STOPS):
         state = read(path, windows if isinstance(windows, dict) else {})
         why = f"{path} could not be opened" if not os.path.isfile(path) else f"{path} carries no usage for the current turn"
         if state and not state[3]["bounds"]:
-            state, why = None, "current model window or reserve is unknown"
+            why = "current model window or reserve is unknown" if state[3]["spoke"] else STARTING
+            state = None
     event = h.get("hook_event_name")
     if event != "Stop":
         return decide(event, h.get("tool_name"), h.get("tool_input"), state, _ticket(), why,
@@ -1493,8 +1502,15 @@ def _window_cases(cases, C, good):
             ("missing or exhausted reserve cannot extend a session",
              all(thresholds(p) is None for p in (None, [1], [128000, 0], [4, 4], [True, 1], [-1, 1]))),
         ]
-        cases.append(("no measured first turn cannot authorise work",
-                      _denied(ask(pre, _first("build")))))
+        start = ask(pre, _first("build"))
+        cases += [
+            ("no measured first turn cannot authorise work", _denied(start)),
+            ("and it is told to make the call again, not that it is blind",
+             "make this call again" in json.dumps(start) and "blind" not in json.dumps(start)),
+            ("the same call passes once the first turn is written", not ask(pre, _first("build"), begin)),
+            ("a first turn on a model with no limit is blind, not starting",
+             "blind" in json.dumps(ask(pre, _first("build"), _spoke("unlisted")))),
+        ]
         for value in ("", "{}", "[]", "malformed"):
             os.environ["JUKU_CONTEXT_LIMITS"] = value
             cases.append(("unknown window stops work and permits a blind checkpoint " + repr(value),
