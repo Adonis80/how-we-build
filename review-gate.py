@@ -8876,7 +8876,11 @@ def _run_ask(script, scenario=None, fails="", readme=ASK_README, env=None):
         return p.returncode, p.stdout + p.stderr, kept
 
 
-def _check_ask_run(ask=None, quiet=False):
+class _FirstFault(Exception):
+    """A loosened copy's first fault: one is enough to refuse it, so the rest of its cases are not run."""
+
+
+def _check_ask_run(ask=None, quiet=False, first=False):
     """The asker's step, run against a GitHub that fails one product at a time."""
     say = (lambda *a: None) if quiet else print
     try:
@@ -8893,6 +8897,8 @@ def _check_ask_run(ask=None, quiet=False):
 
     def fault(what):
         nonlocal bad
+        if first:
+            raise _FirstFault(what)
         say("  wiring: %s, run: %s" % (ASK_WORKFLOW, what))
         bad += 1
 
@@ -9086,6 +9092,15 @@ ASK_RUN_LOOSENINGS = (
 )
 
 
+def _ask_run_sees(ask):
+    """Whether running the asker's shell sees anything wrong with this copy. A copy no case
+    sees has run them all; the real file's own run, above, never stops at its first fault."""
+    try:
+        return _check_ask_run(ask=ask, quiet=True, first=True) > 0
+    except _FirstFault:
+        return True
+
+
 def _check_ask_run_loosenings():
     """Every fault above, put back into the asker's shell, must be seen by running it."""
     try:
@@ -9095,13 +9110,13 @@ def _check_ask_run_loosenings():
         return 1
     bad = 0
     changes = [(what, loosen(ask)) for what, loosen in ASK_RUN_LOOSENINGS]
-    said = iter(fanned([functools.partial(_check_ask_run, ask=c, quiet=True) for _, c in changes if c != ask]))
+    said = iter(fanned([functools.partial(_ask_run_sees, c) for _, c in changes if c != ask]))
     for what, changed in changes:
         if changed == ask:
             print("  wiring: the loosening '%s' no longer applies to %s — rewrite it against the "
                   "file as it stands, or it proves nothing" % (what, ASK_WORKFLOW))
             bad += 1
-        elif next(said) == 0:
+        elif not next(said):
             print("  wiring: %s with %s passes the run of its own shell — the case for it is gone" % (ASK_WORKFLOW, what))
             bad += 1
     if not bad:
