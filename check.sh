@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The rulebook's own guard. CI runs it on every push and pull request. Each
 # numbered part below says what it refuses and why; in a pull request it also
-# refuses a commit no reviewer has read clean (unread, or read and left a
-# blocking finding on). A read by anybody the gate does not count is unread.
+# refuses a commit that owes a paid read and has had no clean one, and any commit
+# with a blocking finding left on it (4, below). A read by anybody the gate does
+# not count is unread.
 # No page is held to a word count (his ruling, 4 November 2026, decision 0026):
 # the hierarchy is the guard, 2c below.
 set -euo pipefail
@@ -200,15 +201,19 @@ else
   echo "ok: no model is named outside model-registry/registry.json"
 fi
 
-# 4. In a pull request, a review clears only the commit it read, and only if it
+# 4. In a pull request, a change that owes no paid read goes green on the free
+# checks above, and the gate says so (his approval, 29 December 2026: "Yes, I
+# approve all four decisions", R-2026-12-29u in Hemz-OS RULINGS.md, draft 625;
+# which changes owe one: review-gate.py's read_owed, library/reviewer.md). Where
+# one is owed, a review clears only the commit it read, and only if it
 # left nothing blocking on it: green when a reviewer has read this very commit
 # clean, or with advisory findings alone, which stay standing on the pull
-# request. A later push turns it red until it has; so does a blocking finding,
+# request. A later push turns it red until it has; so does a blocking finding, owed or not,
 # until the push that
 # answers it makes a commit the reviewer reads afresh. The CTO's answer to a
 # finding is not clearance — the proposer does not clear its own change.
-# A change to the review machinery clears on the one reviewer's read, like
-# everything else (his ruling, 22 September 2026). The gate says so on the run
+# A change to the review machinery always owes a read, and clears on the one
+# reviewer's (his ruling, 22 September 2026). The gate says so on the run
 # rather than letting a green imply otherwise.
 # The gate's own rule is machine-checked before anything asks GitHub: one
 # implementation, held against the reviewer's real answers, the states a read

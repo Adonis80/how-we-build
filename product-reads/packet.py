@@ -7,12 +7,26 @@ import re
 import subprocess
 import sys
 
-# Paired review snapshot. A source or clause change requires an explicit remap.
-PINS = {
-    'HOW-WE-BUILD.md': 'e4ec1872cee1328214f832187ac424b5e422031d23cb3c59c297952dd1bdd8ad',
-    'AGENTS.md': '85e0ddc8ad82e6c10d20c4b1bf30c72cc391c512ee0d999b32d8116df6bf5528',
-    'product-reads/packet.json': 'd6fd7ac1422b7ef4c5e078d2f4aa00cefb8ca779ee386929cdc98b2fa9d8fdba',
-}
+# Paired review snapshots. A source or clause change requires an explicit remap.
+# RULEBOOK is this repository's own HOW-WE-BUILD.md; the self-test holds it to the
+# page as it stands, so the page cannot change without it. HEMZ holds each pair of
+# Hemz-OS's own two files, taken whole and from its protected main: one file of a
+# pair beside the other pair's is refused. The first is its main on 29 December
+# 2026; the second is what its #626 brings when it merges, reviewed, as it stood at
+# 8540c3b. A pair Hemz has left behind is deleted at the next repin.
+RULEBOOK = '8becf30beed907c90a6e14f9d4fa3f0e73ed4f6e4f58b1bd627f212ec07ff2ee'
+HEMZ = (
+    {'AGENTS.md': '85e0ddc8ad82e6c10d20c4b1bf30c72cc391c512ee0d999b32d8116df6bf5528',
+     'product-reads/packet.json': 'd6fd7ac1422b7ef4c5e078d2f4aa00cefb8ca779ee386929cdc98b2fa9d8fdba'},
+    {'AGENTS.md': '29653e88bd038c4ecb50f518e74710a082b0035a759c6c7811b5c7944e035079',
+     'product-reads/packet.json': '2cf3ff5ca8825c2d8b3d9a9d922470bd9f907fe3a8ecbeeadfddbe99cd49438d'},
+)
+
+
+def pinned(digests):
+    """Whether these digests, by path, are the rulebook's page and one whole Hemz pair."""
+    return digests.get('HOW-WE-BUILD.md') == RULEBOOK and any(
+        all(digests.get(path) == digest for path, digest in pair.items()) for pair in HEMZ)
 
 
 def require(ok):
@@ -21,8 +35,7 @@ def require(ok):
 
 
 def brief(sources):
-    for path, digest in PINS.items():
-        require(sha256(sources[path]).hexdigest() == digest)
+    require(pinned({path: sha256(source).hexdigest() for path, source in sources.items()}))
     config = json.loads(sources['product-reads/packet.json'])
     lines = []
     for path in ('HOW-WE-BUILD.md', 'AGENTS.md'):

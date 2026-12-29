@@ -2,7 +2,7 @@
 
 Scope: every repository under this rulebook, in either stack. Open when: about to park a slice, or the reviewer seems out.
 
-**Ask, then park on the answer.** A session parks a slice only on a refusal it was given itself, on that pull request, that hour; never on a note, a roadmap line or another session's report that the reviewer is out. One ask settles it in seconds.
+**Ask, then park on the answer.** Only a change that owes a paid read can park here (`library/reviewer.md`, *Which changes owe a paid read*); any other merges on the free checks, whatever has happened to the reviewer. A session parks a slice only on a refusal it was given itself, on that pull request, that hour; never on a note, a roadmap line or another session's report that the reviewer is out. One ask settles it in seconds.
 
 **When the gate can count no read** (the reviewer unreachable, its allowance spent, the service down), the gate does not open and is not waived. The slice parks: one comment names the blocker, then no further pushes or asks on that slice while parked. For Hemz keep the repair owned under [Build](../HOW-WE-BUILD.md#build), including what allows its return. Nothing watches for the reviewer's return, on any clock; the next session takes work only as [Build](../HOW-WE-BUILD.md#build) permits. Where that entry permits queue selection, the next session asks on the oldest parked pull request (or first in the repository's own order); parked work never stops that line, and parked pull requests re-enter review in order, one ask each, when the reviewer returns. Beyond the Reviewer-down issue, he hears of it only when it moves something he was promised.
 

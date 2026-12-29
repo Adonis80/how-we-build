@@ -1,8 +1,8 @@
 name: Review
 
 # The independent reviewer: the role model-registry/ names for the change's
-# class, at the effort the registry gives that role, reading every pull request
-# cold before the Chairman sees it (decision 0008).
+# class, at the effort the registry gives that role, reading a pull request cold
+# when it is asked (decision 0008). Which changes owe a read: library/reviewer.md.
 #
 # ITS VERDICT IS A CHECK RUN, NOT A COMMENT. #34 closed at round ten having
 # established the bar: a read must arrive under a login a branch cannot wear, as

@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Has a reviewer read THIS commit, and did it leave anything on it?
+"""Does this change owe a paid read, and has THIS commit had one with nothing left on it?
+
+NOT EVERY CHANGE OWES ONE (his approval, 29 December 2026: "Yes, I approve all
+four decisions", R-2026-12-29u in Hemz-OS RULINGS.md, draft 625,
+https://github.com/Adonis80/Hemz-OS/pull/625; the fourth). A paid read is for
+prices, customer data, logins, live releases and the safety locks themselves.
+`read_owed` says which changes those are, and it fails closed. Any other change
+goes green on the free checks, and the gate says so. A finding already left on
+the commit keeps any change red, whatever it owes.
 
 A review clears only the commit it read, and a reviewer answers in shapes that
 mean opposite things. Missing one fails in the good case: a clean pass leaves the
@@ -12,8 +20,8 @@ so the gate would certify a commit nobody read.
 Counting read and clean as one answer — which this gate did until 14 September —
 fails in a third direction, and #21 is the proof: it merged on a commit carrying
 a P1 the reviewer had posted and nobody had answered, because a read was all the
-gate could see. So the gate gives one of three answers about the head commit, and
-opens on the first alone:
+gate could see. So the gate has three answers about the head commit. Where a
+read is owed it opens on the first alone; where none is, on the first or the last:
 
     clean         read clean by a reviewer on the register
     findings      read, and the reviewer left something blocking on it
@@ -126,7 +134,8 @@ sys.dont_write_bytecode = True
 # copy writes, so the copies run side by side and their answers come back in
 # their order: the same cases, held the same way, in a fraction of the time. The
 # asker's, the Roadmap's and the reviewers' loosenings were most of a whole
-# run's hour (28 October 2026). One core, or SELFTEST_SERIAL set, runs them one
+# run's hour (28 October 2026), and are fanned; so is every other loosening suite
+# that takes more than a few seconds (29 December 2026). One core, or SELFTEST_SERIAL set, runs them one
 # at a time; a job inside a job never fans again.
 _FANNED = None
 _IN_FAN = False
@@ -182,7 +191,7 @@ def _check_fanned():
 # ---------------------------------------------------------------------------
 # Who reviews, and as what. The Chairman changes any of these in one line.
 #
-# DEFAULT_REVIEWER reads every pull request. There is no second name beside it:
+# DEFAULT_REVIEWER reads every pull request that owes a read. There is no second name beside it:
 # his ruling of 22 September 2026 retired Codex as a reviewer, and the door that
 # named it is gone rather than pointed somewhere else — see the docstring.
 DEFAULT_REVIEWER = "claude"
@@ -236,7 +245,8 @@ KEY_ENVIRONMENT = "reviewer"
 
 # The three answers: FINDINGS and CLEAN, worst first, are what a read can say,
 # and UNREAD is what the gate says when no read has. A commit is judged by the
-# strongest thing said about it, and only CLEAN opens the gate. A read whose
+# strongest thing said about it, and only CLEAN opens the gate on a change that
+# owes a read (`read_owed`). A read whose
 # findings are all advisory is signed success, so it arrives here as CLEAN.
 #
 # CROSS_VENDOR was another, and it is deleted rather than kept for a day it might
@@ -352,7 +362,7 @@ REVIEWERS = {
 
 # The gate's own files. A pull request touching any of them is the class the
 # rulebook calls "this review gate itself" — where the other vendor was required
-# until 22 September 2026, and where nothing is required beyond the ordinary read
+# until 22 September 2026, and where nothing is required beyond the one read
 # now, because there is no other vendor. What the list still buys is `gate_note()`
 # saying so on the run.
 #
@@ -463,8 +473,8 @@ def gate_note(gate_files):
             % ", ".join(shown))
 
 
-def reason(answer, who, head):
-    """One line saying why the gate is shut, in the gate's own voice.
+def reason(answer, who, head, owed):
+    """One line saying why the gate is shut, in the gate's own voice; `owed` is read_owed's own words.
 
     It names the ask rather than the bot, because the next thing a session does
     with this line is act on it.
@@ -479,8 +489,9 @@ def reason(answer, who, head):
         return ("%s read commit %s and left a blocking finding on it — answer it, land the round's "
                 "fixes as one push, and ask once; the gate opens on a commit a reviewer reads "
                 "with nothing blocking, never on an answer to a finding" % (REVIEWERS[who]["name"], head))
-    return ("no reviewer has read commit %s — open a comment on the pull request with '%s', once; "
-            "this check re-runs itself when the verdict lands" % (head, needed["ask"]))
+    return ("no reviewer has read commit %s, and this change owes a paid read: %s — open a comment on the "
+            "pull request with '%s', once; this check re-runs itself when the verdict lands"
+            % (head, owed, needed["ask"]))
 
 
 # ---------------------------------------------------------------------------
@@ -1723,6 +1734,64 @@ def machinery(paths):
     return bool(touches_the_gate(paths)) or any(risky(p) for p in paths)
 
 
+# WHICH CHANGES OWE A PAID READ (his approval, 29 December 2026: "Yes, I approve
+# all four decisions", R-2026-12-29u in Hemz-OS RULINGS.md, draft 625,
+# https://github.com/Adonis80/Hemz-OS/pull/625; the fourth: paid reads are for
+# prices, customer data, logins, live releases and the safety locks themselves,
+# and everything else merges on free checks). A file owes one when risky() says so,
+# or when it is a lock: anything under .claude/, which holds a session's own locks,
+# and the pages whose words are the locks, below. risky() alone would miss them,
+# since it reads a page as ordinary but for the few it names. Which reviewer role
+# reads a change is still risky()'s alone: a lock page owes a read, not the risky one.
+LOCK_DIRS = (".claude/",)
+LOCK_PAGES = ("HOW-WE-BUILD.md", "CHARTER.md", "RICH-DATA.md", "library/reviewer.md",
+              "library/session-changeover.md", "library/changing-the-rulebook.md", "library/money.md",
+              "library/model-registry.md", "library/two-stacks.md")
+# GitHub lists at most this many of a pull request's files, and says nothing of the rest.
+FILES_CAP = 3000
+OWED_FILE = "it changes a price, customer data, a login, a live release or a safety lock"
+OWED_LIST = "the list of its changed files is empty, unreadable or cut at GitHub's cap, so nothing says it is safe"
+OWED_BASE = ("it is not aimed at main, or has moved on from this commit, so its file list is not what main would get: "
+             "aim it at main and this check runs again")
+
+
+def owes_read(path):
+    """Whether a change to this one file owes a paid read."""
+    p = path.lower()
+    return risky(path) or p.startswith(LOCK_DIRS) or p in {name.lower() for name in LOCK_PAGES}
+
+
+def read_owed(listed):
+    """Why this change owes a paid read, or None. `listed`: GitHub's own entries for its changed files.
+
+    It fails closed: only a whole list, every name in it read and none of them owing, owes nothing.
+    A renamed file is judged under both its names, so a lock renamed away is still a lock changed.
+    """
+    if not isinstance(listed, list) or not listed or len(listed) >= FILES_CAP:
+        return OWED_LIST
+    names = []
+    for f in listed:
+        got = [f.get("filename")] if isinstance(f, dict) else [None]
+        if isinstance(f, dict) and (f.get("status") == "renamed" or f.get("previous_filename") is not None):
+            got.append(f.get("previous_filename"))
+        if not all(isinstance(n, str) and n for n in got):
+            return OWED_LIST
+        names += got
+    return OWED_FILE if any(owes_read(n) for n in names) else None
+
+
+def lands_as_listed(pull, head):
+    """Whether the pull request's file list is what main would get: aimed at main, and still at this commit.
+
+    A pull request opened on a branch that already holds a risky change lists only the
+    rest. Green on that list, then aimed at main, it would carry the risky change in
+    on a green nobody earned (#34's retarget, which a read closes by reading against main).
+    """
+    pull = pull if isinstance(pull, dict) else {}
+    return ((pull.get("base") or {}).get("ref") == "main"
+            and (pull.get("head") or {}).get("sha") == head)
+
+
 CLASS_RISKY = '[ "$risky" = no ] || class=risky'
 # A product's marked spans (#218): the product reader asks product-reads/reads.py,
 # after the names, and reads any answer but ok as risky. The rulebook marks nothing.
@@ -2907,9 +2976,10 @@ def _check_reviewer_routes():
         text = _read(path)
         for f in walk_faults(text, base):
             fault("%s, %s" % (path, f))
-        for what, loosen in ROUTE_WALK_LOOSENINGS:
-            changed = loosen(text)
-            if changed == text or not walk_faults(changed, base):
+        changes = [(what, loosen(text)) for what, loosen in ROUTE_WALK_LOOSENINGS]
+        said = iter(fanned([functools.partial(walk_faults, c, base) for _, c in changes if c != text]))
+        for what, changed in changes:
+            if changed == text or not next(said):
                 fault("%s: the loosening %r %s" % (path, what, "no longer applies" if changed == text else "passed"))
     if not bad:
         print("ok: a reviewer's routes are walked in the registry's order, the next only when one was out before any "
@@ -4605,6 +4675,19 @@ CALLER_LOOSENINGS = (
 )
 
 
+def _caller_refused(source, resolver):
+    """Whether the caller's own tests refuse this copy of it."""
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "ask.py"), "w", encoding="utf-8") as f:
+            f.write(source)
+        with open(os.path.join(d, "resolve.py"), "w", encoding="utf-8") as f:
+            f.write(resolver)
+        try:
+            return _check_caller(os.path.join(d, "ask.py"), quiet=True) > 0
+        except Exception:  # noqa: BLE001  (a copy the tests cannot run is not one they pass)
+            return True
+
+
 def _check_caller_loosenings():
     """Each rule of the derivation held by a test that fails when it is removed."""
     try:
@@ -4613,24 +4696,16 @@ def _check_caller_loosenings():
         print("  caller: %s" % e)
         return 1
     bad = 0
+    said = iter(fanned([functools.partial(_caller_refused, source.replace(old, new, 1), resolver)
+                        for _, old, new in CALLER_LOOSENINGS if source.count(old) == 1]))
     for what, old, new in CALLER_LOOSENINGS:
         if source.count(old) != 1:
             print("  caller: the loosening '%s' no longer applies — rewrite it against the file as it "
                   "stands, or it proves nothing" % what)
             bad += 1
-            continue
-        with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "ask.py"), "w", encoding="utf-8") as f:
-                f.write(source.replace(old, new, 1))
-            with open(os.path.join(d, "resolve.py"), "w", encoding="utf-8") as f:
-                f.write(resolver)
-            try:
-                refused = _check_caller(os.path.join(d, "ask.py"), quiet=True) > 0
-            except Exception:  # noqa: BLE001  (a copy the tests cannot run is not one they pass)
-                refused = True
-            if not refused:
-                print("  caller: with %s the caller's tests still pass — the guard for it is gone" % what)
-                bad += 1
+        elif not next(said):
+            print("  caller: with %s the caller's tests still pass — the guard for it is gone" % what)
+            bad += 1
     if not bad:
         print("ok: each of %d loosenings of the derivation in %s was applied to a copy and refused by the "
               "caller's tests" % (len(CALLER_LOOSENINGS), CALLER))
@@ -5470,9 +5545,10 @@ def _check_monitor(quiet=False):
         if not quiet:
             print("  monitor: %s must keep %s" % (MONITOR_WORKFLOW, f))
         bad += 1
-    for what, loosen in MONITOR_LOOSENINGS:
-        changed = loosen(text)
-        if changed == text or not monitor_faults(changed, review):
+    changes = [(what, loosen(text)) for what, loosen in MONITOR_LOOSENINGS]
+    said = iter(fanned([functools.partial(monitor_faults, c, review) for _, c in changes if c != text]))
+    for what, changed in changes:
+        if changed == text or not next(said):
             if not quiet:
                 print("  monitor: the loosening %r %s" % (what, "no longer applies" if changed == text else "passed"))
             bad += 1
@@ -5892,9 +5968,10 @@ def _check_product_glm(quiet=False):
         print("  product read: %s has lost %s" % (PRODUCT_WORKFLOW, "; ".join(lost)))
         return 1
     bad = 0
-    for what, was, now in PRODUCT_GLM_LOOSENINGS:
-        changed = text.replace(was, now, 1)
-        if changed == text or not product_glm_faults(changed):
+    changes = [(what, text.replace(was, now, 1)) for what, was, now in PRODUCT_GLM_LOOSENINGS]
+    said = iter(fanned([functools.partial(product_glm_faults, c) for _, c in changes if c != text]))
+    for what, changed in changes:
+        if changed == text or not next(said):
             print("  product read: the loosening '%s' %s" % (what, "no longer applies" if changed == text
                                                              else "was not refused"))
             bad += 1
@@ -6166,6 +6243,24 @@ SINCE_MARK_LOOSENINGS = (
 )
 
 
+def _since_wrong(blk):
+    """What the re-read block gets wrong on SINCE_CASES, one line each."""
+    wrong = []
+    for what, files, opts, want in SINCE_CASES:
+        got = _since_case(blk, (what, files, opts))
+        if isinstance(got, str):
+            wrong.append("%s: the block %s" % (what, got))
+            continue
+        rng, said, _ = got
+        if rng != want:
+            wrong.append("%s: read %s, where it must read %s" % (what, rng, want))
+        elif want == "delta" and (not said or "the earlier words" not in said):
+            wrong.append("%s: the earlier read's words were not handed on" % what)
+        elif want == "whole" and said is not None:
+            wrong.append("%s: an earlier read handed on to a whole read" % what)
+    return wrong
+
+
 def _check_since(text=None, quiet=False):
     """The re-read block, run on every case and against every loosening."""
     say = (lambda *a: None) if quiet else print
@@ -6179,33 +6274,17 @@ def _check_since(text=None, quiet=False):
         say("  since: cannot take the re-read block out of %s whole" % PRODUCT_WORKFLOW)
         return 1
     bad = 0
-
-    def run_all(blk):
-        wrong = []
-        for what, files, opts, want in SINCE_CASES:
-            got = _since_case(blk, (what, files, opts))
-            if isinstance(got, str):
-                wrong.append("%s: the block %s" % (what, got))
-                continue
-            rng, said, _ = got
-            if rng != want:
-                wrong.append("%s: read %s, where it must read %s" % (what, rng, want))
-            elif want == "delta" and (not said or "the earlier words" not in said):
-                wrong.append("%s: the earlier read's words were not handed on" % what)
-            elif want == "whole" and said is not None:
-                wrong.append("%s: an earlier read handed on to a whole read" % what)
-        return wrong
-
-    for w in run_all(block) + _since_marked(text):
+    for w in _since_wrong(block) + _since_marked(text):
         say("  since: %s" % w)
         bad += 1
     if not bad:
-        for what, loosen in SINCE_LOOSENINGS + SINCE_MARK_LOOSENINGS:
-            loose = loosen(text)
+        changes = [(what, loosen(text)) for what, loosen in SINCE_LOOSENINGS + SINCE_MARK_LOOSENINGS]
+        wrong = iter(fanned([functools.partial(_since_wrong, since_block(c) or "") for _, c in changes if c != text]))
+        for what, loose in changes:
             if loose == text:
                 say("  since: the loosening '%s' no longer applies to the real file" % what)
                 bad += 1
-            elif not run_all(since_block(loose) or "") and not _since_marked(loose):
+            elif not next(wrong) and not _since_marked(loose):
                 say("  since: with %s every case still passes — the guard for it is gone" % what)
                 bad += 1
     if not bad:
@@ -7576,13 +7655,15 @@ def _check_product_loosenings():
         print("  wiring: %s" % e)
         return 1
     bad = 0
-    for what, loosen in PRODUCT_LOOSENINGS:
-        changed = loosen(product)
+    changes = [(what, loosen(product)) for what, loosen in PRODUCT_LOOSENINGS]
+    said = iter(fanned([functools.partial(_check_product_wiring, product=c, quiet=True)
+                        for _, c in changes if c != product]))
+    for what, changed in changes:
         if changed == product:
             print("  wiring: the loosening '%s' no longer applies to %s — rewrite it against the "
                   "file as it stands, or it proves nothing" % (what, PRODUCT_WORKFLOW))
             bad += 1
-        elif _check_product_wiring(product=changed, quiet=True) == 0:
+        elif next(said) == 0:
             print("  wiring: %s with %s passes the check — the guard for it is gone"
                   % (PRODUCT_WORKFLOW, what))
             bad += 1
@@ -7847,13 +7928,15 @@ def _check_preflight_loosenings():
         print("  wiring: %s" % e)
         return 1
     bad = 0
-    for what, loosen in PREFLIGHT_LOOSENINGS:
-        changed = loosen(product)
+    changes = [(what, loosen(product)) for what, loosen in PREFLIGHT_LOOSENINGS]
+    said = iter(fanned([functools.partial(_check_preflight_run, product=c, quiet=True)
+                        for _, c in changes if c != product]))
+    for what, changed in changes:
         if changed == product:
             print("  wiring: the loosening '%s' no longer applies to %s — rewrite it against the "
                   "file as it stands, or it proves nothing" % (what, PRODUCT_WORKFLOW))
             bad += 1
-        elif _check_preflight_run(product=changed, quiet=True) == 0:
+        elif next(said) == 0:
             print("  wiring: %s with %s passes the run of its own steps — the case for it is gone"
                   % (PRODUCT_WORKFLOW, what))
             bad += 1
@@ -8584,13 +8667,15 @@ def _check_kit_loosenings():
         print("  wiring: %s" % e)
         return 1
     bad = 0
-    for what, name, loosen in KIT_LOOSENINGS:
-        changed = loosen(kit[name])
+    changes = [(what, name, loosen(kit[name])) for what, name, loosen in KIT_LOOSENINGS]
+    said = iter(fanned([functools.partial(_check_kit, kit=dict(kit, **{name: c}), quiet=True)
+                        for _, name, c in changes if c != kit[name]]))
+    for what, name, changed in changes:
         if changed == kit[name]:
             print("  wiring: the loosening '%s' no longer applies to %s%s — rewrite it against the "
                   "file as it stands, or it proves nothing" % (what, KIT_DIR, name))
             bad += 1
-        elif _check_kit(kit=dict(kit, **{name: changed}), quiet=True) == 0:
+        elif next(said) == 0:
             print("  wiring: %s%s with %s passes the check — the guard for it is gone" % (KIT_DIR, name, what))
             bad += 1
     if not bad:
@@ -9701,6 +9786,33 @@ CANARY_RED_LOOSENINGS = (
 )
 
 
+# What owes a read, loosened: (the function, what is lost, how). Each must fail one of _check_main's cases.
+OWED_LOOSENINGS = (
+    ("owes_read", "the risky classes dropped", lambda t: t.replace("risky(path) or ", "", 1)),
+    ("owes_read", "the session's own locks dropped", lambda t: t.replace("p.startswith(LOCK_DIRS) or ", "", 1)),
+    ("owes_read", "the lock pages dropped", lambda t: t.replace(" or p in {name.lower() for name in LOCK_PAGES}", "", 1)),
+    ("owes_read", "case telling two names apart", lambda t: t.replace("p = path.lower()", "p = path", 1)),
+    ("read_owed", "an empty list owing nothing", lambda t: t.replace("not listed or ", "", 1)),
+    ("read_owed", "the cap ignored", lambda t: t.replace(" or len(listed) >= FILES_CAP", "", 1)),
+    ("read_owed", "the old name of a renamed file ignored",
+     lambda t: t.replace('            got.append(f.get("previous_filename"))\n', "            pass\n", 1)),
+    ("read_owed", "a rename with no old name trusted", lambda t: t.replace('f.get("status") == "renamed" or ', "", 1)),
+    ("read_owed", "an unreadable name passed over", lambda t: t.replace(
+        "            return OWED_LIST\n        names", "            continue\n        names", 1)),
+    ("read_owed", "one owing file outvoted by the rest", lambda t: t.replace("if any(", "if all(", 1)),
+    ("lands_as_listed", "another branch taken for main", lambda t: t.replace(
+        '(pull.get("base") or {}).get("ref") == "main"', "bool(pull)", 1)),
+    ("lands_as_listed", "a head that moved taken for this one", lambda t: t.replace(
+        '(pull.get("head") or {}).get("sha") == head', "bool(pull)", 1)),
+    ("main", "where it lands never asked", lambda t: t.replace(" if lands_as_listed(json.load(r), head) else OWED_BASE", "", 1)),
+    ("main", "a finding outranked by a change that owes no read",
+     lambda t: t.replace("if owed is None and answer != FINDINGS:\n        print", "if owed is None:\n        print", 1)),
+    ("main", "an owed read waived", lambda t: t.replace("owed = read_owed(listed)", "owed = None", 1)),
+    ("main", "the log's line owed only beside a read",
+     lambda t: t.replace("if unlogged(files):", "if owed is not None and unlogged(files):", 1)),
+)
+
+
 # main_red loosened: each must fail one of _check_selftest_plan's cases of main's walk.
 MAIN_RED_LOOSENINGS = (
     ("a merged-in commit walked to", lambda t: t.replace("if want is not None and sha != want:", "if False:", 1)),
@@ -9738,8 +9850,8 @@ def _check_main():
     ok["external_id"] = "a" * 40
     # files, check runs, exit code, must appear in the output, what it is
     cases = [
-        ([{"filename": "README.md"}], [dict(ok, external_id="b" * 40)], 1, "stale", "old configuration"),
-        ([{"filename": "README.md"}], [dict(ok, external_id=None)], 1, "missing", "no assignment proof"),
+        ([{"filename": "library/money.md"}], [dict(ok, external_id="b" * 40)], 1, "stale", "old configuration"),
+        ([{"filename": "library/money.md"}], [dict(ok, external_id=None)], 1, "missing", "no assignment proof"),
         ([{"filename": "README.md"}], [findings, ok], 1, "blocking finding", "a switch never erases a blocker"),
         ([{"filename": "review-gate.py"}], [ok], 0, "note:",
          "a change to the gate itself, read clean, opens — the deadlock his ruling created"),
@@ -9748,11 +9860,11 @@ def _check_main():
         ([{"filename": "README.md"}], [ok], 0, "ok:", "an ordinary change opens"),
         ([{"filename": "review-gate.py"}], [findings], 1, "note:",
          "findings on a gate change are red, and it is still announced as one"),
-        ([{"filename": "README.md"}], [], 1, "no reviewer has read", "an unread commit is red"),
-        ([{"filename": "README.md"}], [_run("success", app=ACTIONS_APP, sha=head)], 1,
+        ([{"filename": "library/money.md"}], [], 1, "no reviewer has read", "an unread commit that owes a read is red"),
+        ([{"filename": "library/money.md"}], [_run("success", app=ACTIONS_APP, sha=head)], 1,
          "no reviewer has read",
          "and so is a clean run from the App every workflow token here holds"),
-        ([{"filename": "README.md"}], [_run(status="in_progress", sha=head)], 1,
+        ([{"filename": "library/money.md"}], [_run(status="in_progress", sha=head)], 1,
          "no reviewer has read", "a run that has not finished is not a read, and is red"),
         ([{"filename": "review-gate.py"}], [], 1, "note:",
          "an unread change to the gate is red, and still announced as one"),
@@ -9829,16 +9941,62 @@ def _check_main():
         ([{"filename": ".github/workflows/a\n::stop-commands::x.yml"}], [ok], 1, nolog,
          "an unlogged change says so without printing a name it carries"),
     ]
+    # WHICH CHANGES OWE A READ (R-2026-12-29u, the fourth): each file is spelt out here,
+    # never taken from the rule, so a lock dropped from it fails a case.
+    free, owes, unsure = "owes no paid read", OWED_FILE, OWED_LIST
+    page = {"filename": "README.md"}
+    aimed = {"base": {"ref": "main"}, "head": {"sha": head}}
+    cases += [
+        ([page], [], 0, free, "a page that is no lock, unread, goes green on the free checks and says so"),
+        ([page, {"filename": "library/hypersolid.md"}, {"filename": "library/juku-style.css"},
+          {"filename": "library/board-proposals-card.png"}, {"filename": "juku-library/DECISION-0001.md"}], [], 0, free,
+         "and so do several, a picture and a stylesheet among them"),
+        ([page], [_run("neutral", sha=head)], 0, free, "a read that could not be made holds nothing nobody owed"),
+        ([page], [dict(ok, external_id="b" * 40)], 0, free, "nor does an old clean read"),
+        ([page], [findings], 1, "blocking finding", "a finding left on the commit keeps it red, owed or not"),
+        ([page, {"filename": "review-gate.py"}, log], [], 1, owes, "one file that owes a read among others owes it for all"),
+        ([{"filename": "board/robots.txt"}], [], 1, nolog, "a change that owes no read still owes its upgrade-log line"),
+        ([{"filename": "board/robots.txt"}, log], [], 0, free, "and with it goes green on the free checks"),
+        ([], [], 1, unsure, "an empty file list owes a read"),
+        ([{"filename": None}], [], 1, unsure, "a file with no name owes a read"),
+        (["README.md"], [], 1, unsure, "a list in a shape GitHub does not give owes a read"),
+        ([{"filename": "library/p%d.md" % i} for i in range(3000)], [], 1, unsure, "a list at GitHub's cap owes a read"),
+        ([{"filename": "library/p%d.md" % i} for i in range(2999)], [], 0, free, "one short of the cap is whole"),
+        ([], [ok], 0, "ok:", "and a clean read opens any of them"),
+        ([dict(page, status="renamed", previous_filename="library/money.md")], [], 1, owes,
+         "a lock page renamed away owes a read under its old name"),
+        ([{"filename": "library/money.md", "status": "renamed", "previous_filename": "library/old.md"}], [], 1, owes,
+         "a page renamed into a lock owes one under its new name"),
+        ([dict(page, status="renamed", previous_filename="library/old.md")], [], 0, free, "a page renamed to a page owes none"),
+        ([dict(page, status="renamed")], [], 1, unsure, "a rename whose old name is missing owes a read"),
+        ([page], [], 1, OWED_BASE, "a pull request aimed at another branch lists less than main would get",
+         [], dict(aimed, base={"ref": "work"})),
+        ([page], [], 1, OWED_BASE, "one whose head has moved lists another commit's files", [], dict(aimed, head={"sha": "0" * 40})),
+        ([page], [], 1, OWED_BASE, "one GitHub answers with nothing about proves nothing", [], []),
+        ([page], [ok], 0, "has read", "and a clean read opens one aimed at another branch", [], dict(aimed, base={"ref": "work"})),
+    ]
+    for lock in ("HOW-WE-BUILD.md", "CHARTER.md", "RICH-DATA.md", "library/reviewer.md", "library/session-changeover.md",
+                 "library/changing-the-rulebook.md", "library/money.md", "library/model-registry.md", "library/two-stacks.md",
+                 ".claude/size.py", ".claude/settings.json", ".claude/anything-new.md", ".Claude/Size.py"):
+        cases.append(([{"filename": lock}], [], 1, owes, "%s is a safety lock, and owes a read" % lock))
+    for lock in ("AGENTS.md", "library/deploy.md", "library/carries-sessions.md", "library/his-opener.md", "till.html",
+                 "customer-list.js", "login.html", "supabase/a.sql", "app/deploy.sh", "a-kind-nobody-named.xyz"):
+        cases.append(([{"filename": lock}], [], 1, owes, "%s is risky by name, and owes a read" % lock))
     real = urllib.request.urlopen
 
     def run(files, runs, code, must, what, *rest, say=print):
         bad = 0
         main_commits = rest[0] if rest else []
-        machine = machinery([f["filename"] for f in files])
-        # The changed files and the head's check runs, and on a machinery change
-        # main's commits and their canaries; never anything else.
+        pull = rest[1] if len(rest) > 1 else aimed
+        named = [f["filename"] for f in files if isinstance(f, dict) and f["filename"]]
+        machine = machinery(named)
+        # The changed files and the head's check runs, the pull request itself when
+        # it could go green with no read, and on a machinery change main's commits
+        # and their canaries; never anything else.
         need = {"/repos/o/r/commits/%s/check-runs" % head, "/repos/o/r/pulls/7/files"}
-        allowed = need | {REGISTRY_PATH} | ({"/repos/o/r/commits"} | {"/repos/o/r/commits/%s/check-runs" % m[0] for m in main_commits}
+        if must in (free, OWED_BASE) or pull is not aimed:
+            need.add("/repos/o/r/pulls/7")
+        allowed = need | (set() if must in (owes, unsure, "blocking finding") else {"/repos/o/r/pulls/7"}) | {REGISTRY_PATH} | ({"/repos/o/r/commits"} | {"/repos/o/r/commits/%s/check-runs" % m[0] for m in main_commits}
                           if machine else set())
         # Each commit's first parent is the next listed, unless the case names its parents.
         parents = {m[0]: m[2] if len(m) > 2 else [n[0] for n in main_commits[i + 1:i + 2]]
@@ -9857,6 +10015,8 @@ def _check_main():
             first = urllib.parse.parse_qs(parts.query).get("page", ["1"])[0] == "1"
             if parts.path.endswith("/files"):
                 body = files if first else []
+            elif parts.path == "/repos/o/r/pulls/7":
+                body = pull
             elif parts.path == "/repos/o/r/commits":
                 body = [{"sha": m[0], "commit": {"committer": {"date": young if m[0].endswith("young") else old}},
                          "parents": [{"sha": p} for p in parents[m[0]]]} for m in main_commits]
@@ -9892,7 +10052,7 @@ def _check_main():
         # nothing else is: an annotation on every change would teach the same
         # blindness a green tick does.
         noticed = any(l.startswith("::notice ") for l in said.splitlines())
-        gate = bool(touches_the_gate([f["filename"] for f in files]))
+        gate = bool(touches_the_gate(named))
         if noticed != gate or gate != ("note:" in said):
             say("  main: %s — %s" % (what, "announced in the log but not on the check"
                                      if gate else "annotated, and it is not a gate change"))
@@ -9911,35 +10071,43 @@ def _check_main():
         return bad
 
     bad = sum(run(*c) for c in cases)
-    # Each loosening of canary_red is run, on a copy, against the cases above,
-    # and one of them must fail, or the case that guards it proves nothing.
+    for p in LOCK_PAGES:
+        if not os.path.isfile(p):
+            print("  main: %s is a lock page this repository does not have, so whatever took its place is unguarded" % p)
+            bad += 1
+    # Each loosening of canary_red, and of the rule that says which changes owe a
+    # read, is run, on a copy, against the cases above, and one of them must
+    # fail, or the case that guards it proves nothing.
     gate = _read("review-gate.py")
-    start = gate.index("\ndef canary_red(") + 1
-    source, kept = gate[start:gate.index("\n\n\n", start)], canary_red
-    for what, loosen in CANARY_RED_LOOSENINGS:
+    loosenings = [("canary_red",) + c for c in CANARY_RED_LOOSENINGS] + list(OWED_LOOSENINGS)
+    for name, what, loosen in loosenings:
+        start = gate.index("\ndef %s(" % name) + 1
+        source, kept = gate[start:gate.index("\n\n\n", start)], globals()[name]
         changed = loosen(source)
         if changed == source:
-            print("  main: the loosening '%s' no longer applies to canary_red — rewrite it against the "
-                  "function as it stands, or it proves nothing" % what)
+            print("  main: the loosening '%s' no longer applies to %s — rewrite it against the "
+                  "function as it stands, or it proves nothing" % (what, name))
             bad += 1
             continue
         loose = dict(globals())
-        exec(compile(changed, "canary_red", "exec"), loose)
-        globals()["canary_red"] = loose["canary_red"]
+        exec(compile(changed, name, "exec"), loose)
+        globals()[name] = loose[name]
         try:
             caught = sum(run(*c, say=lambda *_: None) for c in cases)
         finally:
-            globals()["canary_red"] = kept
+            globals()[name] = kept
         if not caught:
-            print("  main: canary_red with %s passes every case — the case for it is gone" % what)
+            print("  main: %s with %s passes every case — the case for it is gone" % (name, what))
             bad += 1
     if not bad:
         print("ok: main() was run against a GitHub answering from a dictionary in %d case(s) — "
-              "it checked files, runs, the assignment on success, and on a machinery change main's "
-              "newest canary, and nothing else; a change to the gate itself opens on the one "
+              "it checked files, runs, where the change lands when it could go green unread, the assignment "
+              "behind a clean read, and on a machinery change main's "
+              "newest canary, and nothing else; a change that owes no paid read opens on the free checks, "
+              "one that owes it, or whose file list cannot be trusted, only on the one "
               "reviewer's clean read, no machinery change opens while that canary is red, and none that "
               "changes what runs opens without its upgrade-log line; each of %d "
-              "loosenings of canary_red was refused" % (len(cases), len(CANARY_RED_LOOSENINGS)))
+              "loosenings of the canary's hold and of what owes a read was refused" % (len(cases), len(loosenings)))
     return bad
 
 
@@ -10128,8 +10296,8 @@ def _selftest(funcs=None):
     return 1 if failed else 0
 
 
-# Which fetch is in flight. There are two — the changed files and the check runs
-# — and an error that names the wrong one sends the next session looking behind
+# Which fetch is in flight — the changed files, the check runs, or the pull request
+# itself — and an error that names the wrong one sends the next session looking behind
 # the wrong door. It was four while Codex's reviews and comments were read.
 _asking = [""]
 
@@ -10465,7 +10633,7 @@ def _selftest_plan_main(env):
             for f in _pages("%s/pulls/%s/files" % (api, num), token):
                 files += [n for n in (f.get("filename"), f.get("previous_filename")) if n]
             # GitHub lists at most 3,000 files; at that size, read them all.
-            if len(files) >= 3000:
+            if len(files) >= FILES_CAP:
                 files = None
         except Exception:  # noqa: BLE001
             files = None
@@ -10524,12 +10692,13 @@ def main(argv):
     api = "https://api.github.com/repos/%s" % repo
 
     try:
-        # TWO FETCHES, WHERE THERE WERE FOUR. The reviews and the issue comments
-        # were Codex's two voices and are not asked for at all now — not fetched
-        # and ignored, which would leave a reader wondering which of them still
-        # counted. The changed files are still asked for: they no longer decide
-        # who may clear this, but they decide what the note below says.
-        files = [f.get("filename") for f in _pages("%s/pulls/%s/files" % (api, num), token)]
+        # The reviews and the issue comments were Codex's two voices and are not
+        # asked for at all now — not fetched and ignored, which would leave a
+        # reader wondering which of them still counted. The changed files decide
+        # whether the change owes a paid read, and what the note below says.
+        listed = list(_pages("%s/pulls/%s/files" % (api, num), token))
+        owed = read_owed(listed)
+        files = [f["filename"] for f in listed if isinstance(f, dict) and isinstance(f.get("filename"), str)]
         # `filter=all`, not the default `latest`: every run the badge has made on
         # this commit counts, worst first. On `latest` a findings verdict could be
         # retired by asking again until the answer came out differently, and the
@@ -10539,6 +10708,13 @@ def main(argv):
         gate_files = touches_the_gate(files)
         answer, who = verdict(runs, head)
         held = canary_red(api, token) if machinery(files) else None
+        # Asked only when it could open the gate with no read.
+        if owed is None and answer != FINDINGS:
+            _asking[0] = "pull request"
+            with urllib.request.urlopen(urllib.request.Request(
+                    "%s/pulls/%s" % (api, num), headers={"Authorization": "Bearer " + token,
+                                                         "Accept": "application/vnd.github+json"})) as r:
+                owed = None if lands_as_listed(json.load(r), head) else OWED_BASE
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             why = ("the workflow's token may not read this (it needs pull-requests: read and "
@@ -10573,6 +10749,10 @@ def main(argv):
               "Roadmap) and adds no line to %s: one line, the date, what changed, why, its proof and this pull "
               "request, in this pull request" % UPGRADE_LOG)
         return 1
+    if owed is None and answer != FINDINGS:
+        print("ok: this change owes no paid read: none of its %d changed file(s) is a price, customer data, a login, "
+              "a live release or a safety lock, so %s goes green on the free checks" % (len(listed), head))
+        return 0
     if answer == CLEAN:
         try:
             current = current_assignment(runs, head, repo, num)
@@ -10583,7 +10763,7 @@ def main(argv):
             return 1
         print("ok: %s has read %s and left nothing on it" % (REVIEWERS[who]["name"], head))
         return 0
-    print("reason: " + reason(answer, who, head))
+    print("reason: " + reason(answer, who, head, owed))
     return 1
 
 
