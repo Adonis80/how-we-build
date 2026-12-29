@@ -9,8 +9,7 @@ run-name: Build the Roadmap (${{ github.event_name }})
 # roadmap.json, this repository's pull requests and OpenRouter's spend there and
 # then, with the project's own read-only keys. No pull request, verdict, product
 # or clock wakes this: a push to main that changes the Roadmap's code, or a dispatch.
-# review-gate.py holds this file: its triggers, its door, its read-only token, and
-# that it carries no App key.
+# It carries no App key.
 #
 # THE DOMAIN MOVES ONLY TO A COPY OF WHAT THIS STEP SMOKED (#117's second read, 1). It
 # makes a preview, which the host never gives the domain; smokes it as a
@@ -22,7 +21,7 @@ run-name: Build the Roadmap (${{ github.event_name }})
 # Every other red after the promote puts back what the domain served before,
 # but a copy whose cancel is refused or unconfirmed, red in its own words; a
 # preview that never came ready is cancelled, one that failed its smoke is
-# deleted. review-gate.py runs this step against a fake host, path by path.
+# deleted.
 #
 # A PUSH MOVES IT ONLY WHEN THE FRAME CHANGED: when what the domain serves
 # carries this frame's fingerprint in board.sha and shows a stranger the PIN
@@ -69,7 +68,7 @@ on:
       - board/**
       - .github/workflows/build-board.yml
 
-# Read, and nothing else: review-gate.py refuses a `write` (#117's second read, 5).
+# Read, and nothing else.
 permissions:
   contents: read
 
@@ -90,7 +89,7 @@ jobs:
       group: build-board
       cancel-in-progress: false
     # THE DOOR. The deploy key and the Roadmap's two read keys are readable only
-    # from main. review-gate.py refuses a build that loses it.
+    # from main.
     environment: reviewer
     # The deploy's waits end at minute `limit` of this, so a rollback begun at
     # the last moment keeps its three minutes inside it.
