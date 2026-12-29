@@ -486,17 +486,6 @@ def clock(tool_name, tool_input, state):
     return None
 
 
-def role_model(role):
-    """The model a role holds in the rulebook's registry, the one file that names a model, or None
-    where it cannot be read: no rulebook reachable, no registry, one that will not parse, no such role."""
-    try:
-        with open(os.path.join(_rulebook_root(), "model-registry", "registry.json"), encoding="utf-8") as f:
-            model = json.load(f)["roles"][role]["model"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return model if isinstance(model, str) and model else None
-
-
 def _label(name, inp):
     """A read's name in a Boot: line: its command, file or tool and target."""
     if name == "Bash":
@@ -744,6 +733,7 @@ def decide(event, tool_name, tool_input, state, tk=None, blind=None):
         return {"systemMessage": msg} if event == "Stop" else None
     size, checkpointed, tool_uses = state[:3]
     warning, line, hard = state[3]["bounds"]
+    guessed = not state[3].get("known", True)   # a guessed limit warns, demands nothing and stops only the risky
     def label(n):
         return f"{n//1000}k" if n % 1000 == 0 else f"{n:,}"
     k = f"{round(size / 1000)}k"
@@ -763,7 +753,7 @@ def decide(event, tool_name, tool_input, state, tk=None, blind=None):
             return None
         if checkpointed and _ends(tool_name or "", SUCCESSOR_TOOLS):
             return None
-        if not state[3].get("known", True):   # a guessed limit stops nothing but the risky
+        if guessed:
             return _deny(f"size hook: {k}, past the cautious limit for a model with none listed; a risky call waits. "
                          f"Save the work to its draft branch and hand over") if risky(tool_name, tool_input) else None
         if checkpointed:
@@ -775,8 +765,11 @@ def decide(event, tool_name, tool_input, state, tk=None, blind=None):
               f"(`Checkpoint:`, `Size: ... end {k} (transcript) ...`, `Planned:`, the session's link), "
               f"then follow Build for successor eligibility. At {label(hard)} every other action is refused.")
     warn = f"size hook: {k}, in the warn band from {label(warning)}; the checkpoint is due at {label(line)}: bring the work to a boundary."
+    if guessed:
+        warn = (f"size hook: {k}; this model has no limit listed, so the cautious {label(hard)} is used: past it merging, releasing, "
+                f"deleting, spending and starting sessions wait. Work on and hand over early.")
     if event == "Stop":
-        ask = owed(state, tool_input.get("stop_hook_active"), tool_input.get("asked"))
+        ask = None if guessed else owed(state, tool_input.get("stop_hook_active"), tool_input.get("asked"))
         if ask == "checkpoint":
             return {"decision": "block", "reason": demand}
         if ask == "successor":
@@ -786,15 +779,15 @@ def decide(event, tool_name, tool_input, state, tk=None, blind=None):
                 f"library/session-changeover.md, *A session "
                 f"starts its own successor*), or post a checkpoint whose `Successor:` line says why none starts: "
                 f"`Successor: none — nothing ready`, `— the platform refused <what>`, or `— blind`")}
-        return {"systemMessage": warn} if warning <= size < line else None
+        return {"systemMessage": warn} if warning <= size and (guessed or size < line) else None
     if event == "PostToolUse":
-        if size >= line and not checkpointed:
+        if size >= line and not checkpointed and not guessed:
             return {"decision": "block", "reason": demand}
         if size >= warning and not checkpointed:
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": warn}}
         if tool_uses <= 1:
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                    "additionalContext": f"size hook: live; boot {k} (transcript)" + ("" if state[3].get("known", True) else
+                    "additionalContext": f"size hook: live; boot {k} (transcript)" + ("" if not guessed else
                         f"; this model has no limit listed, so a cautious {label(hard)} is used. Carry on; list it in model-registry/registry.json")}}
     return None
 
@@ -810,12 +803,15 @@ RISKY_TOOL = re.compile(r"__(?:merge|delete|remove|clear|kill|buy|deploy|promote
                         r"enable_pr_auto_merge|create_session|create_project|create_trigger|update_trigger|fire_trigger|archive_session)")
 RISKY_CMD = re.compile(r"\bgit\b[^;&|\n]*\bpush\b[^;&|\n]*(?:\s-f\b|--force|--delete|--mirror|\s:|[\s:](?:main|master)\b)"
                        r"|\bgh\s+(?:pr\s+merge|release|workflow\s+run|repo\s+delete)|\bgh\s+api\b[^;&|\n]*(?:/merge\b|auto_merge|dispatches|DELETE)"
-                       r"|\brm\s+-\w*[rR]|\bcurl\b[^;&|\n]*\bDELETE\b|\bvercel\b[^;&|\n]*--prod|\bsupabase\s+db\s+push|\bready\.sh\b")
+                       r"|\brm\s+-\w*[rR]|/claude review|\bopenrouter\.ai|\bcurl\b[^;&|\n]*\bDELETE\b|\bvercel\b[^;&|\n]*--prod|\bsupabase\s+db\s+push|\bready\.sh\b")
 
 
 def risky(tool_name, tool_input):
-    """True for a call that merges, releases, deletes, spends or starts a session."""
-    cmd = tool_input.get("command") if isinstance(tool_input, dict) else None
+    """True for a call that merges, releases, deletes, spends (asking for a paid read included) or starts a session."""
+    inp = tool_input if isinstance(tool_input, dict) else {}
+    cmd, body = inp.get("command"), inp.get("body")
+    if _ends(str(tool_name or ""), COMMENT_TOOLS) and isinstance(body, str) and body.startswith("/claude review"):
+        return True
     return RISKY_TOOL.search(str(tool_name or "")) is not None or (isinstance(cmd, str) and RISKY_CMD.search(cmd) is not None)
 
 
@@ -899,8 +895,7 @@ def _denied(a):
 
 def selftest():
     # The fixtures supply the same runtime metadata as an instrumented launcher.
-    models = ["large-fixture", role_model("assistant"), role_model("lead-session")]
-    os.environ["JUKU_CONTEXT_LIMITS"] = json.dumps({m: [512000, 42000] for m in models if m})
+    os.environ["JUKU_CONTEXT_LIMITS"] = json.dumps({"large-fixture": [512000, 42000]})
     ok = True
     C = "mcp__github__add_issue_comment"
     good = "**Checkpoint: boundary — slice complete.**\n- `Size: cloud boot 96k end 420k (transcript) items #1 S`"
@@ -970,7 +965,9 @@ def selftest():
             ("mcp__github__merge_pull_request", {}), ("mcp__Supabase__apply_migration", {}), ("mcp__Vercel__delete_sandbox", {}),
             ("mcp__Vercel__buy_domain", {}), ("mcp__claude-code-remote__create_session", {"prompt": "p"}),
             *(("Bash", {"command": c}) for c in ("git push origin main", "git push --force origin x", "gh pr merge 5", "rm -rf x",
-              "gh api -X PUT repos/a/b/pulls/5/merge", "git push origin HEAD:main", "cd x && ./ready.sh"))))),
+              "gh api -X PUT repos/a/b/pulls/5/merge", "git push origin HEAD:main", "cd x && ./ready.sh",
+              "gh api repos/a/b/issues/5/comments -f body='/claude review'", "curl https://openrouter.ai/api/v1/chat/completions -d @x"))))),
+        ("unmeasured, asking for a paid read waits", _denied(decide("PreToolUse", C, {"body": "/claude review"}, None))),
         ("and it says so without stopping the work", (lambda a: "Carry on" in json.dumps(a) and "decision" not in a)(decide("PostToolUse", "Bash", {}, None))),
         ("and at a turn's end", "cannot be measured" in json.dumps(decide("Stop", None, {}, None))),
         ("the raw parser recognises a session at its start before policy checks",
@@ -1258,6 +1255,7 @@ def _window_cases(cases, C, good):
              not ask(pre, _spoke("unlisted", 96000)) and thresholds(DEFAULT)[2] == 158000 and
              "no limit listed" in json.dumps(ask(post, _spoke("unlisted", 96000))) and
              not ask(pre, _spoke("unlisted", 300000)) and
+             all("decision" not in ask(e, _spoke("unlisted", 300000)) and "Work on" in json.dumps(ask(e, _spoke("unlisted", 300000))) for e in (post, "Stop")) and
              _denied(ask(pre, _spoke("unlisted", 300000), inp={"command": "gh pr merge 1"}))),
             ("a dated or suffixed spelling is its model", bounds_for("small-20261001", {"small": small}) == (thresholds(small), True) == bounds_for("small[1m]", {"small": small})),
             ("newest usage missing never inherits the previous reading: only the risky waits",
