@@ -312,7 +312,26 @@ def selftest():
         if got != want:
             bad += 1
             print('FAIL: %s: got %s, expected %s' % (label, got, want))
-    print('packet.py selftest: %d cases, %d failed' % (len(cases), bad))
+    # The pins. The page as it stands is the first: a change to it that leaves its
+    # pin behind would refuse every paid Hemz read (as #470 did, unseen).
+    page = Path(__file__).resolve().parent.parent / 'HOW-WE-BUILD.md'
+    rulebook = {'HOW-WE-BUILD.md': sha256(page.read_bytes()).hexdigest()}
+    if rulebook['HOW-WE-BUILD.md'] != RULEBOOK:
+        bad += 1
+        print("FAIL: HOW-WE-BUILD.md changed and its pin did not. Check that the rules in Hemz-OS's "
+              "product-reads/packet.json still say what the page says, then set RULEBOOK in "
+              "product-reads/packet.py to %s" % rulebook['HOW-WE-BUILD.md'])
+    pins = [('a whole Hemz pair beside the pinned page', dict(HEMZ[0], **{'HOW-WE-BUILD.md': RULEBOOK}), True),
+            ('the other whole pair', dict(HEMZ[-1], **{'HOW-WE-BUILD.md': RULEBOOK}), True),
+            ('one file of each pair', {'HOW-WE-BUILD.md': RULEBOOK, 'AGENTS.md': HEMZ[0]['AGENTS.md'],
+                                       'product-reads/packet.json': HEMZ[-1]['product-reads/packet.json']}, len(HEMZ) == 1),
+            ('a page that is not the pinned one', dict(HEMZ[0], **{'HOW-WE-BUILD.md': '0' * 64}), False),
+            ('a Hemz file missing', {'HOW-WE-BUILD.md': RULEBOOK, 'AGENTS.md': HEMZ[0]['AGENTS.md']}, False)]
+    for label, digests, want in pins:
+        if pinned(digests) is not want:
+            bad += 1
+            print('FAIL: %s: must be %s' % (label, 'taken' if want else 'refused'))
+    print('packet.py selftest: %d cases, %d failed' % (len(cases) + len(pins) + 1, bad))
     return 1 if bad else 0
 
 

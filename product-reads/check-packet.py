@@ -8,7 +8,7 @@ here = Path(__file__).resolve().parent
 packet = runpy.run_path(str(here / 'packet.py'))
 product, capture = map(Path, sys.argv[1:])
 sources = {p: ((here.parent if p == 'HOW-WE-BUILD.md' else product) / p).read_bytes()
-           for p in packet['PINS']}
+           for p in ('HOW-WE-BUILD.md', *packet['HEMZ'][0])}
 config, expected = packet['brief'](sources)
 system = (capture / 'system.txt').read_bytes()
 user = (capture / 'prompt.txt').read_bytes()
