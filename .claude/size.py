@@ -26,10 +26,12 @@ three numbers below and the pages that state them
 that makes no tool call is measured too. The size is the context of the newest
 main-thread model turn in the transcript: its input, cache-write, cache-read
 and output tokens, as the model's own usage reports them.
-The figures below are ceilings. The launcher supplies JUKU_CONTEXT_LIMITS as
-JSON keyed by exact model ID with [window, reserved headroom] in tokens.
-Use the smaller of 430k and window minus reserve and scale both earlier
-thresholds down in proportion. Missing limits or usage invoke the blind lock.
+The figures below are ceilings. A model's window and reserve come from one place,
+`session_limits` in `model-registry/registry.json`; JUKU_CONTEXT_LIMITS may
+override it. A model listed in neither gets DEFAULT, a cautious limit, and a plain
+warning. No model is locked out (his approval, 29 December 2026: "Yes, I approve
+all four decisions"; the first replaces "blind fails closed"; the second, any
+model can build, ended the relay lock).
 
 - After a call, from 370,000: the session is warned, on every call, that the
   line is near. At 400,000 or more with no checkpoint written since the line
@@ -106,35 +108,6 @@ time is a clock and never wakes a session"), wherever this file runs:
   resweep every 30 minutes."; that page, *The assistant's sweep*) is not one,
   and this lock neither refuses nor holds it.
 
-The relay lock (his ruling, 18 November 2026: "You should not be doing any
-thinking. You should only be relaying my messages"; library/session-changeover.md,
-*An assistant relays*), wherever this file runs and the rulebook's registry is
-reachable:
-
-- Before a call, in a session whose newest main-thread model turn ran on the
-  model the registry's `assistant` role holds (that id, or a dated or
-  context-suffixed spelling of it), a write to a repository is refused: an
-  `Edit`, `Write` or `NotebookEdit` of a file inside a git work tree; a shell
-  command that runs `git commit`, `git push`, `git merge`, `gh pr create` or
-  `gh pr merge`; and a tool that
-  writes a branch or opens or merges a pull request (`create_pull_request`,
-  `push_files`, `create_or_update_file`, `delete_file`, `merge_pull_request`,
-  `enable_pr_auto_merge`, `create_branch`, `update_pull_request_branch`).
-- It reads a shell command's words and no more: a file a shell command
-  writes, or a write dressed as something else, is not its business.
-- It leaves the assistant what a relay needs: every read, a comment, a file
-  outside any work tree, a pull request's own words, a workflow run, loading a
-  tool, and every session tool (a message sent, a session started or archived).
-- It is silent where the session's model or the registry's `assistant` role
-  cannot be read, so a lead is never locked by a guess; and it speaks only
-  before a call the other locks let through, so a refusal of theirs stands.
-- A session at its start is the one exception: its first call runs before its
-  first model turn is written (below), so no model can be read yet, and an
-  assistant's first call was an edit that went through (shown on 19 November
-  2026, #436: the test session's first call, an `Edit`, passed; its next, a
-  `git commit`, was refused). There the same writes wait one call, for the lead
-  and the assistant alike, and the refusal says to make a read first.
-
 The boot measured (his ruling, 5 November 2026, 18:15, on #363, "I agree to
 your upgrade": every fresh session, before any work, posts one line on its
 issue, its starting size split into what the platform loads and what we made
@@ -153,28 +126,15 @@ The size is read from the transcript the platform names in each call's own
 `transcript_path`, never found by the working directory, which a session can
 leave. A session it cannot measure (no `transcript_path`, a file that will not
 open, one holding no message, one whose model turns carry no usage, or a hook
-that raises; never a session at its start, below) fails closed: before a call,
-everything is refused until it can see but the checkpoint, loading a tool, and
-the repair of the hook itself (reading or editing `.claude/size.py` or
-`.claude/settings.json`, or a command that is a run of `.claude/size.py` and
-nothing else; the hook runs from the working tree, so a repair there lets the
-same session see again). A hook that cannot run at all (a file that will not
-compile, or input that is not a JSON object) fails open: the platform runs the
-call, so a broken repair is caught by `--selftest` before anything is pushed. Starting a successor is refused too: it would
-be as blind, so a blindness every session shares stops at one checkpoint for the
-person to see, never a chain. After every call and at the end of a turn it tells
-the session, and the person, that it is blind and why. A fresh session's first
+that raises) is told so, and works on: only a risky call is refused (`risky`:
+merging, releasing, deleting, spending, starting sessions). A fresh session's first
 call runs before its first model turn is written (shown on 12 November 2026,
 #416: this repository's session and two of Hemz OS's were refused their first
 calls): a transcript that opens holding the session's first message and no
-model turn at all is a session at its start. The raw parser records zero
-there, but a live hook without a measured turn cannot establish headroom, so
-that call is refused and told to be made again, never that it is blind (on 29
-December 2026 a session told so stopped with its limit set and room left). The words of a
-`create_trigger` or `update_trigger` are checked all the same: they are in
-the call, not the transcript.
+model turn at all is a session at its start, and its first call goes through.
 
-`--install` wires this file at user level (a link at `~/.claude/size.py`, the three events in `~/.claude/settings.json`), for the environment's setup script, so it runs whatever the working directory; `--user` is that wiring's run, quiet where the project already wires the hook. `--now [transcript]` prints the real size (when none is named, the transcript
+`--start` prints the light protocol into a session as it opens (SessionStart).
+`--install` wires this file at user level (a link at `~/.claude/size.py`, its events in `~/.claude/settings.json`), for the environment's setup script, so it runs whatever the working directory; `--user` is that wiring's run, quiet where the project already wires the hook. `--now [transcript]` prints the real size (when none is named, the transcript
 the hook was last given, which the hook's own call for that command records);
 when it cannot measure, it says why and exits 1. `--selftest` runs the cases below and
 checks `.claude/settings.json` still wires all three events to this file.
@@ -263,6 +223,31 @@ def _text(content):
     return ""
 
 
+DEFAULT = [200_000, 42_000]   # a model nobody has listed: cautious, and a warning, never a lock
+
+
+def limits():
+    """Every listed model's [window, reserve]: the registry's, then the environment's over it."""
+    out = {}
+    try:
+        with open(os.path.join(_rulebook_root() or "", "model-registry", "registry.json"), encoding="utf-8") as f:
+            out.update(json.load(f)["session_limits"]["models"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        out.update(json.loads(os.environ.get("JUKU_CONTEXT_LIMITS") or "{}"))
+    except (ValueError, TypeError):
+        pass
+    return out
+
+
+def bounds_for(model, windows):
+    """(the three lines, whether the model is listed). A dated or `[1m]` spelling is the same model."""
+    name = re.sub(r"(?:-\d{8})?(?:\[[^\]]*\])?$", "", model) if isinstance(model, str) else None
+    got = thresholds(windows.get(model) or windows.get(name))
+    return (got, True) if got else (thresholds(DEFAULT), False)
+
+
 def thresholds(profile):
     """A launcher supplies [usable window, reserved headroom] for this model.
     Scale all three bands together, rounding down. Never raise the ceilings.
@@ -289,7 +274,7 @@ def read(transcript_path, windows=None):
         return None
     # --now and raw transcript unit tests use no policy. The live hook always
     # passes a mapping, including an empty one if no runtime data is available.
-    bounds = (WARN, LINE, HARD) if windows is None else None
+    bounds, known = (WARN, LINE, HARD), True
     size = 0
     seen = False
     spoke = False     # a main-thread model turn is in the transcript, with usage or without
@@ -347,8 +332,7 @@ def read(transcript_path, windows=None):
                 # A missing newest reading must not inherit an earlier model's
                 # window or usage. Sidechains and platform notices do not count.
                 if windows is not None:
-                    model = m.get("model")
-                    bounds = thresholds(windows.get(model)) if isinstance(model, str) and model else None
+                    bounds, known = bounds_for(m.get("model"), windows)
                 seen, size = False, 0
                 if isinstance(u, dict):
                     counts = [u.get("input_tokens"), u.get("cache_creation_input_tokens", 0),
@@ -380,7 +364,7 @@ def read(transcript_path, windows=None):
                     starts.add(c.get("id"))
     if not seen and (spoke or not asked):
         return None
-    guard["bounds"] = bounds
+    guard["bounds"], guard["known"] = bounds, known
     guard["spoke"] = spoke
     return size, checkpointed, tool_uses, guard, succeeded
 
@@ -502,25 +486,6 @@ def clock(tool_name, tool_input, state):
     return None
 
 
-# ---- the relay lock ---------------------------------------------------------
-
-RELAY_EDITS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}   # each with its target's key
-RELAY_TOOLS = ("__create_pull_request", "__push_files", "__create_or_update_file", "__delete_file",
-               "__merge_pull_request", "__enable_pr_auto_merge", "__create_branch", "__update_pull_request_branch")
-# `git`, its own options (`-C path`, `-c k=v`, `--no-pager`), then commit, push or merge as the subcommand.
-# It reads the command's words and no more: a deliberate disguise is not its business.
-RELAY_GIT_RE = re.compile(r"(?<![\w.-])git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:commit|push|merge)(?![\w-])")
-# The ordinary command-line route to a pull request, held the same way.
-RELAY_GH_RE = re.compile(r"(?<![\w.-])gh\s+pr\s+(?:create|merge)(?![\w-])")
-RELAY = ("size hook: this session runs on the assistant's model, and an assistant relays: it does not change a "
-         "repository, open a pull request or merge one. Send the lead the goal in one message and let it do the work. "
-         "To push back, tell him why you are better placed than the lead for this work "
-         "(library/session-changeover.md, *An assistant relays*).")
-RELAY_START = ("size hook: this session's first model turn is not in the transcript yet, so the hook cannot tell the "
-               "lead's session from an assistant's, and a write to a repository waits one call: make any read first, "
-               "then make this call again (library/session-changeover.md, *An assistant relays*).")
-
-
 def role_model(role):
     """The model a role holds in the rulebook's registry, the one file that names a model, or None
     where it cannot be read: no rulebook reachable, no registry, one that will not parse, no such role."""
@@ -530,46 +495,6 @@ def role_model(role):
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return model if isinstance(model, str) and model else None
-
-
-def is_assistant(model, assistant):
-    """True when a session's model is the assistant role's: that id, or a dated (`<id>-...`) or
-    context-suffixed (`<id>[...]`) spelling of it. With either unknown it is not: a lead is never locked by a guess."""
-    if not (isinstance(model, str) and model and isinstance(assistant, str) and assistant):
-        return False
-    return model == assistant or model.startswith((assistant + "-", assistant + "["))
-
-
-def _in_work_tree(path):
-    """True when a path lies inside a git work tree: one of its parents holds a `.git` entry, file or directory."""
-    if not isinstance(path, str) or not path:
-        return False
-    at = os.path.dirname(os.path.realpath(path if os.path.isabs(path) else os.path.join(os.getcwd(), path)))
-    while True:
-        if os.path.lexists(os.path.join(at, ".git")):
-            return True
-        up = os.path.dirname(at)
-        if up == at:
-            return False
-        at = up
-
-
-def relay(tool_name, tool_input, state, assistant):
-    """The relay lock's refusal, or None: in a session whose newest main-thread model turn ran on the
-    assistant's model (`assistant`, the registry's), a write to a repository."""
-    if state is None or not (isinstance(assistant, str) and assistant):
-        return None
-    start = state[3].get("spoke") is False    # a session at its start: its first call runs before its model is written
-    if not start and not is_assistant(state[3].get("model"), assistant):
-        return None
-    name = tool_name or ""
-    cmd = tool_input.get("command")
-    if (_ends(name, RELAY_TOOLS)
-            or (name in RELAY_EDITS and _in_work_tree(tool_input.get(RELAY_EDITS[name])))
-            or (name == "Bash" and isinstance(cmd, str)
-                and (RELAY_GIT_RE.search(cmd) is not None or RELAY_GH_RE.search(cmd) is not None))):
-        return _deny(RELAY_START if start else RELAY)
-    return None
 
 
 def _label(name, inp):
@@ -801,18 +726,8 @@ def keep_asked(path, asked, stops=STOPS):
     return True
 
 
-def decide(event, tool_name, tool_input, state, tk=None, blind=None, assistant=None):
-    """The hook's JSON answer, or None to stay silent. `assistant` is the model the registry's
-    `assistant` role holds, None where it is not known. The relay lock speaks only before a call
-    every other lock lets through, so a refusal of theirs stands as it was."""
-    a = _decide(event, tool_name, tool_input, state, tk, blind)
-    if a is None and event == "PreToolUse":
-        return relay(tool_name, tool_input if isinstance(tool_input, dict) else {}, state, assistant)
-    return a
-
-
-def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
-    """Every lock's answer but the relay lock's."""
+def decide(event, tool_name, tool_input, state, tk=None, blind=None):
+    """The hook's JSON answer, or None to stay silent."""
     tool_input = tool_input if isinstance(tool_input, dict) else {}
     refused = clock(tool_name, tool_input, state) if event == "PreToolUse" else None
     if refused:
@@ -821,11 +736,11 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
     if refused:
         return refused
     if state is None:
-        msg = STARTING if blind is STARTING else blind_message(blind or "the transcript could not be read")
+        msg = blind_message(blind or "the transcript could not be read")
         if event == "PreToolUse":
-            return None if blind_allows(tool_name, tool_input) else _deny(msg)
+            return _deny(msg) if risky(tool_name, tool_input) else None
         if event == "PostToolUse":
-            return {"decision": "block", "reason": msg, "systemMessage": msg}
+            return {"systemMessage": msg, "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": msg}}
         return {"systemMessage": msg} if event == "Stop" else None
     size, checkpointed, tool_uses = state[:3]
     warning, line, hard = state[3]["bounds"]
@@ -848,6 +763,9 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
             return None
         if checkpointed and _ends(tool_name or "", SUCCESSOR_TOOLS):
             return None
+        if not state[3].get("known", True):   # a guessed limit stops nothing but the risky
+            return _deny(f"size hook: {k}, past the cautious limit for a model with none listed; a risky call waits. "
+                         f"Save the work to its draft branch and hand over") if risky(tool_name, tool_input) else None
         if checkpointed:
             return _deny(f"size hook: {k}, past the hard stop of {label(hard)} with the checkpoint written; the only "
                          f"actions left are starting the successor (create/update/fire_trigger) and ending the turn")
@@ -876,45 +794,29 @@ def _decide(event, tool_name, tool_input, state, tk=None, blind=None):
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": warn}}
         if tool_uses <= 1:
             return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                    "additionalContext": f"size hook: live; boot {k} (transcript)"}}
+                    "additionalContext": f"size hook: live; boot {k} (transcript)" + ("" if state[3].get("known", True) else
+                        f"; this model has no limit listed, so a cautious {label(hard)} is used. Carry on; list it in model-registry/registry.json")}}
     return None
 
 
-# A session's first call runs before its first model turn is written, so nothing can be measured yet. It is refused
-# all the same, but it is no blindness: the next call is measured. Told it was blind, a session stopped there for good.
-STARTING = ("size hook: this session's first model turn is not in the transcript yet, so its size cannot be measured. "
-            "This is the start of every session, not a stop and not a missing limit: make this call again now.")
-
-
 def blind_message(why):
-    return (f"size hook: blind, {why}; the usable headroom is unknown, so every call is refused but a `Checkpoint:` "
-            f"comment (its Size: source `unknown`, naming the blindness), loading a tool, and repairing the hook "
-            f"(reading or editing `.claude/size.py` or `.claude/settings.json`, or a command that only runs `.claude/size.py`). No successor: it would be blind too.")
+    return (f"size hook: this session's size cannot be measured, {why}. Carry on: reading, answering and saving to a draft "
+            f"branch all work. Only merging, releasing, deleting, spending and starting sessions wait. Hand over early.")
 
 
-HOOK_FILES = (".claude/size.py", ".claude/settings.json")
+# What waits while a session's size is unknown. It guards against honest mistakes, not a disguise.
+RISKY_TOOL = re.compile(r"__(?:merge|delete|remove|clear|kill|buy|deploy|promote|request_promote|request_rollback|create_deployment|"
+                        r"start_rolling|approve_rolling|complete_rolling|apply_migration|execute_sql|reset|restore|pause_project|"
+                        r"enable_pr_auto_merge|create_session|create_project|create_trigger|update_trigger|fire_trigger|archive_session)")
+RISKY_CMD = re.compile(r"\bgit\b[^;&|\n]*\bpush\b[^;&|\n]*(?:\s-f\b|--force|--delete|--mirror|\s:|[\s:](?:main|master)\b)"
+                       r"|\bgh\s+(?:pr\s+merge|release|workflow\s+run|repo\s+delete)|\bgh\s+api\b[^;&|\n]*(?:/merge\b|auto_merge|dispatches|DELETE)"
+                       r"|\brm\s+-\w*[rR]|\bcurl\b[^;&|\n]*\bDELETE\b|\bvercel\b[^;&|\n]*--prod|\bsupabase\s+db\s+push|\bready\.sh\b")
 
 
-# A run of the hook and nothing else: `python3 [dir/].claude/size.py [args]`, no second
-# command, redirect, substitution or comment riding along on it.
-RUN_HOOK = re.compile(r"python3? +(?:[\w./~-]*/)?\.claude/size\.py(?: +[\w./=~-]+)*")
-
-
-def blind_allows(tool_name, tool_input):
-    """What a blind session may still do: the checkpoint, loading a tool, and repairing the hook."""
-    tool_input = tool_input if isinstance(tool_input, dict) else {}
-    tool_name = tool_name if isinstance(tool_name, str) else ""
-    body = tool_input.get("body")
-    return (tool_name in ALWAYS or repairs(tool_input) or (
-        _ends(tool_name, COMMENT_TOOLS) and CHECKPOINT_RE.search((body if isinstance(body, str) else "").lstrip()) is not None))
-
-
-def repairs(tool_input):
-    """True when a call edits or reads the hook's own files, or runs the hook itself: the one way out of a blindness."""
-    path = tool_input.get("file_path") or ""
-    cmd = tool_input.get("command")
-    return (isinstance(path, str) and path.endswith(HOOK_FILES)) or (
-        isinstance(cmd, str) and RUN_HOOK.fullmatch(cmd.strip()) is not None)
+def risky(tool_name, tool_input):
+    """True for a call that merges, releases, deletes, spends or starts a session."""
+    cmd = tool_input.get("command") if isinstance(tool_input, dict) else None
+    return RISKY_TOOL.search(str(tool_name or "")) is not None or (isinstance(cmd, str) and RISKY_CMD.search(cmd) is not None)
 
 
 def _deny(reason):
@@ -925,7 +827,7 @@ def _deny(reason):
 def failed(h, e):
     """A hook that raised: blind, refusing all but what blind lets through."""
     msg = blind_message(f"the hook failed ({type(e).__name__})")
-    return (_deny(msg) if h.get("hook_event_name") == "PreToolUse" and not blind_allows(h.get("tool_name"), h.get("tool_input"))
+    return (_deny(msg) if h.get("hook_event_name") == "PreToolUse" and risky(h.get("tool_name"), h.get("tool_input"))
             else {"systemMessage": msg})
 
 
@@ -939,19 +841,11 @@ def answer(h, note=NOTE, stops=STOPS):
                 f.write(path)
         except OSError:
             pass
-        try:
-            windows = json.loads(os.environ.get("JUKU_CONTEXT_LIMITS", "{}"))
-        except ValueError:
-            windows = {}
-        state = read(path, windows if isinstance(windows, dict) else {})
+        state = read(path, limits())
         why = f"{path} could not be opened" if not os.path.isfile(path) else f"{path} carries no usage for the current turn"
-        if state and not state[3]["bounds"]:
-            why = "current model window or reserve is unknown" if state[3]["spoke"] else STARTING
-            state = None
     event = h.get("hook_event_name")
     if event != "Stop":
-        return decide(event, h.get("tool_name"), h.get("tool_input"), state, _ticket(), why,
-                      role_model("assistant") if event == "PreToolUse" else None)
+        return decide(event, h.get("tool_name"), h.get("tool_input"), state, _ticket(), why)
     kept = bool(h.get("stop_hook_active"))
     asked = [] if not kept else asked_at(path, stops) if state else None   # a turn's first end opens a new run
     a = decide(event, None, {"stop_hook_active": kept, "asked": asked}, state, _ticket(), why)
@@ -1069,29 +963,16 @@ def selftest():
     ]
     _clock_cases(cases, U, F, T)
     cases += [
-        ("blind, a call is refused until it can see", _denied(decide("PreToolUse", "Bash", {}, read("/nonexistent")))),
-        ("blind, an edit is refused", _denied(decide("PreToolUse", "Edit", {}, None))),
-        ("blind, the checkpoint goes through", decide("PreToolUse", C, {"body": "Checkpoint: x\nSize: source unknown"}, None) is None),
-        ("blind, an ordinary comment is refused", _denied(decide("PreToolUse", C, {"body": "Round 2."}, None))),
-        ("blind, a tool may be loaded", decide("PreToolUse", "ToolSearch", {}, None) is None),
-        ("blind, no successor starts: it would be blind too", _denied(decide("PreToolUse", "mcp__claude-code-remote__fire_trigger", {"trigger_id": "trig_X"}, None))),
-        ("blind, the hook may be read", decide("PreToolUse", "Read", {"file_path": "/r/.claude/size.py"}, None) is None),
-        ("blind, the hook may be edited", decide("PreToolUse", "Edit", {"file_path": "/r/.claude/size.py"}, None) is None),
-        ("blind, its wiring may be edited", decide("PreToolUse", "Edit", {"file_path": "/r/.claude/settings.json"}, None) is None),
-        ("blind, the hook may be run", decide("PreToolUse", "Bash", {"command": "python3 .claude/size.py --selftest"}, None) is None),
-        ("blind, the hook may be run by its path", decide("PreToolUse", "Bash", {"command": "python3 /r/.claude/size.py --now"}, None) is None),
-        ("blind, a command that only mentions the hook is refused",
-         _denied(decide("PreToolUse", "Bash", {"command": "gh pr merge 1 # .claude/size.py"}, None))),
-        ("blind, a command chained after a run of the hook is refused",
-         _denied(decide("PreToolUse", "Bash", {"command": "python3 .claude/size.py --selftest; gh pr merge 1"}, None))),
-        ("blind, a command that reads the hook through the shell is refused",
-         _denied(decide("PreToolUse", "Bash", {"command": "cat .claude/settings.json"}, None))),
-        ("blind, a substitution riding on a run of the hook is refused",
-         _denied(decide("PreToolUse", "Bash", {"command": "python3 .claude/size.py $(gh pr merge 1)"}, None))),
-        ("blind, another file may not be edited", _denied(decide("PreToolUse", "Edit", {"file_path": "/r/.claude/size.py.bak"}, None))),
-        ("and says so, loud, to the session and the person", (lambda a: a.get("decision") == "block" and
-         "blind" in a.get("reason", "") and "blind" in a.get("systemMessage", ""))(decide("PostToolUse", "Bash", {}, None))),
-        ("and at a turn's end", "blind" in json.dumps(decide("Stop", None, {}, None))),
+        ("unmeasured, reading, editing, commenting and a draft push go through", all(decide("PreToolUse", t, i, None) is None for t, i in (
+            ("Read", {"file_path": "/r/x"}), ("Edit", {}), ("Write", {}), (C, {"body": "Round 2."}), ("Bash", {"command": "ls; grep -r x ."}),
+            ("Bash", {"command": "git push -u origin claude/work"}), ("ToolSearch", {}), ("mcp__claude-artifacts__list_artifacts", {})))),
+        ("unmeasured, a merge, release, delete, spend or new session waits", all(_denied(decide("PreToolUse", t, i, None)) for t, i in (
+            ("mcp__github__merge_pull_request", {}), ("mcp__Supabase__apply_migration", {}), ("mcp__Vercel__delete_sandbox", {}),
+            ("mcp__Vercel__buy_domain", {}), ("mcp__claude-code-remote__create_session", {"prompt": "p"}),
+            *(("Bash", {"command": c}) for c in ("git push origin main", "git push --force origin x", "gh pr merge 5", "rm -rf x",
+              "gh api -X PUT repos/a/b/pulls/5/merge", "git push origin HEAD:main", "cd x && ./ready.sh"))))),
+        ("and it says so without stopping the work", (lambda a: "Carry on" in json.dumps(a) and "decision" not in a)(decide("PostToolUse", "Bash", {}, None))),
+        ("and at a turn's end", "cannot be measured" in json.dumps(decide("Stop", None, {}, None))),
         ("the raw parser recognises a session at its start before policy checks",
          (lambda st: st is not None and st[0] == 0 and decide("PreToolUse", "Bash", {}, st) is None)(
              _state([json.dumps({"type": "user", "message": {"content": "build"}})]))),
@@ -1105,7 +986,6 @@ def selftest():
     _band_cases(cases, C, good)
     _successor_cases(cases, C, good)
     _path_cases(cases)
-    _relay_cases(cases)
     ok = _guard_cases(cases)
     here = os.path.dirname(os.path.abspath(__file__))
     try:
@@ -1178,129 +1058,6 @@ def _spoke(model, n=96_000, sidechain=False):
     d = json.loads(_turn(n, "Bash", sidechain=sidechain))
     d["message"]["model"] = model
     return json.dumps(d)
-
-
-def _relay_cases(cases):
-    """The relay lock (his ruling, 18 November 2026): a session on the assistant's model changes no repository.
-    The two ids are invented: the registry alone names a model, and the lock is handed its id."""
-    global ROOT
-    A, Ld, G, R = "assistant-model-x", "lead-model-y", "mcp__github", "mcp__claude-code-remote"
-    on = lambda *models: _state([_spoke(m) for m in models])
-    sa, sl, plain = on(A), on(Ld), _state([_turn(96_000, "Bash", model=None)])
-    pre = lambda tool, inp, s=sa, a=A: decide("PreToolUse", tool, inp, s, assistant=a)
-    sh = lambda cmd, s=sa: pre("Bash", {"command": cmd}, s)
-    home = ROOT
-    with tempfile.TemporaryDirectory() as d:
-        tree, linked, out = os.path.join(d, "repo"), os.path.join(d, "linked"), os.path.join(d, "out")
-        for p in (os.path.join(tree, ".git"), os.path.join(tree, "library"), linked, out):
-            os.makedirs(p)
-        with open(os.path.join(linked, ".git"), "w") as f:   # a linked work tree's `.git` is a file
-            f.write("gitdir: elsewhere\n")
-        page, note = {"file_path": os.path.join(tree, "library", "page.md")}, {"file_path": os.path.join(out, "note.md")}
-        fresh = _state([json.dumps({"type": "user", "message": {"content": "build"}})])   # a session at its start
-        clear = not _in_work_tree(note["file_path"])   # false only where the temporary directory itself sits in a work tree
-        cases += [
-            ("a session's model is its newest main-thread model turn's", sa[3]["model"] == A and on(A, Ld)[3]["model"] == Ld),
-            ("reading the model changes no measurement", sa[:3] == plain[:3] and plain[3]["model"] is None),
-            ("an assistant's edit inside a work tree is refused", _denied(pre("Edit", page))),
-            ("and told to send the lead the goal", "Send the lead the goal" in json.dumps(pre("Edit", page))),
-            ("an assistant's new file inside a work tree is refused", _denied(pre("Write", {"file_path": os.path.join(tree, "new.md")}))),
-            ("an assistant's notebook edit inside a work tree is refused",
-             _denied(pre("NotebookEdit", {"notebook_path": os.path.join(tree, "n.ipynb")}))),
-            ("a linked work tree, its `.git` a file, is a work tree", _denied(pre("Edit", {"file_path": os.path.join(linked, "x.md")}))),
-            ("a lead's edit inside a work tree passes", pre("Edit", page, sl) is None),
-            ("a session whose model is unknown is not locked", pre("Edit", page, plain) is None),
-            ("a session at its start, no model turn yet, waits one call for a write to a repository",
-             "waits one call" in json.dumps(pre("Edit", page, fresh)) and _denied(pre("Edit", page, fresh))
-             and _denied(sh("git push", fresh)) and _denied(pre(G + "__push_files", {}, fresh))),
-            ("and its reads, comments and files outside a work tree pass",
-             pre("Read", page, fresh) is None and sh("git status", fresh) is None
-             and pre(G + "__add_issue_comment", {"body": "x"}, fresh) is None and (not clear or pre("Write", note, fresh) is None)),
-            ("an assistant's `gh pr create` and `gh pr merge` are refused, a lead's pass, and `gh pr view` passes",
-             _denied(sh("gh pr create --fill")) and _denied(sh("cd x && gh pr merge 5 --squash")) and sh("gh pr merge 5", sl) is None
-             and sh("gh pr view 5") is None and sh("gh pr list") is None),
-            ("and with no assistant id known a session at its start is not held", pre("Edit", page, fresh, None) is None),
-            ("once its first model turn is written, a lead's write passes and an assistant's is refused",
-             pre("Edit", page, sl) is None and "Send the lead the goal" in json.dumps(pre("Edit", page, sa))),
-            ("with no assistant id known, nobody is locked", pre("Edit", page, sa, None) is None),
-            ("an assistant's file outside any work tree passes",
-             not clear or (pre("Write", note) is None and pre("Edit", note) is None)),
-            ("an edit naming no file is left to the platform", pre("Edit", {}) is None),
-            ("an assistant's `git commit` is refused", _denied(sh("git commit -m 'x'"))),
-            ("an assistant's `git push` is refused", _denied(sh("git push -u origin work"))),
-            ("an assistant's `git -C x push` is refused", _denied(sh("git -C x push"))),
-            ("an assistant's `git -c k=v commit` is refused", _denied(sh("git -c user.name=x commit -m y"))),
-            ("an assistant's `git merge` is refused", _denied(sh("git merge origin/main"))),
-            ("and one chained after another command", _denied(sh("cd repo && git add -A && git --no-pager commit -m x"))),
-            ("an assistant's `git status`, `git log --merges`, `git fetch`, `git diff` and `git clone` pass",
-             all(sh(c) is None for c in ("git status", "git log --merges", "git fetch origin", "git diff --stat",
-                                         "git -C x log -1", "git clone https://example.com/x.git"))),
-            ("a subcommand that only begins or ends like one passes",
-             all(sh(c) is None for c in ("git merge-base a b", "git stash push", "git log --grep push", "legit push"))),
-            ("each tool that writes a branch or opens or merges a pull request is refused",
-             all(_denied(pre(G + suffix, {})) for suffix in RELAY_TOOLS) and len(RELAY_TOOLS) == 8),
-            ("a comment, a pull request's words, a workflow run, a session tool, a read and loading a tool pass",
-             all(pre(t, {}) is None for t in (
-                 G + "__add_issue_comment", G + "__update_issue_comment", G + "__update_pull_request",
-                 G + "__actions_run_trigger", G + "__pull_request_read", R + "__send_message", R + "__create_session",
-                 R + "__archive_session", "Read", "Grep", "ToolSearch"))),
-            ("a lead's `git push`, and its pull request, pass",
-             sh("git push", sl) is None and pre(G + "__create_pull_request", {}, sl) is None),
-            ("a dated spelling of the assistant's id is the assistant", _denied(pre("Edit", page, on(A + "-20261101")))),
-            ("a context-suffixed spelling is too", _denied(pre("Edit", page, on(A + "[1m]")))),
-            ("a longer id that only shares its opening is not", pre("Edit", page, on(A + "y")) is None),
-            ("nor a shorter one", pre("Edit", page, on(A[:-2])) is None),
-            ("a subagent's turn does not set the session's model",
-             pre("Edit", page, _state([_spoke(Ld), _spoke(A, sidechain=True)])) is None),
-            ("a `<synthetic>` turn is skipped, and one naming no model",
-             _denied(pre("Edit", page, _state([_spoke(A), _spoke("<synthetic>"), _spoke(""), _turn(97_000, "Bash", model=None)])))),
-            ("the newest model turn decides: a session switched to the lead is unlocked", pre("Edit", page, on(A, Ld)) is None),
-            ("and one switched to the assistant is locked", _denied(pre("Edit", page, on(Ld, A)))),
-            ("after a call the assistant is answered as any session is",
-             decide("PostToolUse", "Edit", page, sa, assistant=A) == decide("PostToolUse", "Edit", page, sa)),
-            ("and at a turn's end", decide("Stop", None, {}, sa, assistant=A) is None),
-            ("past 430k the hard stop's refusal stands, not the relay's",
-             "hard stop" in json.dumps(pre("Edit", page, _state([_spoke(A), _spoke(A, 432_000)])))),
-            ("blind, the blind refusal stands", "blind" in json.dumps(pre("Edit", page, None))),
-        ]
-        # the registry, read through the rulebook's clone: any failure is None, and the lock is silent
-        reg = os.path.join(d, "how-we-build", "model-registry", "registry.json")
-        os.makedirs(os.path.join(d, "how-we-build", "product-reads"))
-        os.makedirs(os.path.dirname(reg))
-        open(os.path.join(d, "how-we-build", "product-reads", "ticket.py"), "w").close()
-        held = lambda text: (open(reg, "w").write(text), role_model("assistant"))[1]
-        try:
-            ROOT = os.path.join(d, "alone", "product")   # no rulebook beside it
-            cases.append(("with no rulebook reachable the assistant's id is unknown", role_model("assistant") is None))
-            ROOT = out                                   # a product, the rulebook cloned beside it
-            cases += [
-                ("with no registry in the rulebook's clone it is unknown", role_model("assistant") is None),
-                ("a registry that will not parse leaves it unknown", held("not json") is None),
-                ("a registry with no such role leaves it unknown", held(json.dumps({"roles": {"other": {"model": A}}})) is None),
-                ("a registry that is no object leaves it unknown", held("[]") is None),
-                ("a role naming no model leaves it unknown", held(json.dumps({"roles": {"assistant": {"model": None}}})) is None),
-                ("a product reads the assistant's id from the rulebook cloned beside it",
-                 held(json.dumps({"roles": {"assistant": {"model": A}}})) == A),
-            ]
-        finally:
-            ROOT = home
-        # the registry as it stands, and the hook's own path through it; the ids are compared, never printed
-        real, lead = role_model("assistant"), role_model("lead-session")
-        if _rulebook_root() is None:
-            cases.append(("a repository with no rulebook reachable has no relay lock", real is None))
-            return
-        cases.append(("the registry's `assistant` and `lead-session` roles each hold a model, and not the same one",
-                      bool(real) and bool(lead) and real != lead and not is_assistant(lead, real)))
-        t = os.path.join(d, "s.jsonl")
-        def through(model):
-            with open(t, "w") as f:
-                f.write(_spoke(model or "") + "\n")
-            return answer({"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": page,
-                           "transcript_path": t}, os.path.join(d, "note"))
-        cases += [
-            ("through the hook: a session on the registry's assistant model is refused an edit in a work tree", _denied(through(real))),
-            ("through the hook: one on the lead's is not", through(lead) is None),
-        ]
 
 
 def _first(text):
@@ -1497,25 +1254,22 @@ def _window_cases(cases, C, good):
              thresholds(large) == (WARN, LINE, HARD) and not ask(pre, _spoke("large", 86000)) and
              ask(post, _spoke("large", 400000)).get("decision") == "block" and
              _denied(ask(pre, _spoke("large", 430000)))),
-            ("unknown model or newest usage never inherits the previous reading",
-             _denied(ask(pre, begin, _spoke("unlisted"))) and _denied(ask(pre, begin, json.dumps(missing)))),
-            ("missing or exhausted reserve cannot extend a session",
+            ("an unlisted model gets the cautious limit, a warning and no lock",
+             not ask(pre, _spoke("unlisted", 96000)) and thresholds(DEFAULT)[2] == 158000 and
+             "no limit listed" in json.dumps(ask(post, _spoke("unlisted", 96000))) and
+             not ask(pre, _spoke("unlisted", 300000)) and
+             _denied(ask(pre, _spoke("unlisted", 300000), inp={"command": "gh pr merge 1"}))),
+            ("a dated or suffixed spelling is its model", bounds_for("small-20261001", {"small": small}) == (thresholds(small), True) == bounds_for("small[1m]", {"small": small})),
+            ("newest usage missing never inherits the previous reading: only the risky waits",
+             not ask(pre, begin, json.dumps(missing)) and _denied(ask(pre, begin, json.dumps(missing), inp={"command": "gh pr merge 1"}))),
+            ("a bad limit is no limit, never a longer session",
              all(thresholds(p) is None for p in (None, [1], [128000, 0], [4, 4], [True, 1], [-1, 1]))),
-        ]
-        start = ask(pre, _first("build"))
-        cases += [
-            ("no measured first turn cannot authorise work", _denied(start)),
-            ("and it is told to make the call again, not that it is blind",
-             "make this call again" in json.dumps(start) and "blind" not in json.dumps(start)),
-            ("the same call passes once the first turn is written", not ask(pre, _first("build"), begin)),
-            ("a first turn on a model with no limit is blind, not starting",
-             "blind" in json.dumps(ask(pre, _first("build"), _spoke("unlisted")))),
+            ("a session's first call goes through", not ask(pre, _first("build"))),
         ]
         for value in ("", "{}", "[]", "malformed"):
             os.environ["JUKU_CONTEXT_LIMITS"] = value
-            cases.append(("unknown window stops work and permits a blind checkpoint " + repr(value),
-                          _denied(ask(pre, begin)) and "blind" in ask(post, begin).get("reason", "") and
-                          not _denied(ask(pre, begin, name=C, inp={"body": "Checkpoint: blind\nSize: unknown"}))))
+            cases.append(("with no limit set in the environment work goes on " + repr(value), not ask(pre, begin)))
+        cases.append(("a session opens with the light protocol", "Juku light start" in json.dumps(start())))
 
 
 def _band_cases(cases, C, good):
@@ -1634,14 +1388,14 @@ def _path_cases(cases):
             cases += [
                 ("the size is the transcript_path's, whatever the cwd", "415k, past the 400k line" in hit.get("reason", "")),
                 ("the hook records the transcript_path it was given", remembered(note) == t),
-                ("no transcript_path is blind, and says so", "blind, the hook was given no transcript_path" in post().get("reason", "")),
+                ("no transcript_path is blind, and says so", "the hook was given no transcript_path" in post().get("systemMessage", "")),
                 ("a transcript_path that will not open is blind, naming it",
-                 "blind, %s could not be opened" % os.path.join(d, "gone") in post(transcript_path=os.path.join(d, "gone")).get("reason", "")),
+                 "%s could not be opened" % os.path.join(d, "gone") in post(transcript_path=os.path.join(d, "gone")).get("systemMessage", "")),
             ]
             with open(os.path.join(d, "empty.jsonl"), "w") as f:
                 f.write("{}\n")
             cases.append(("a transcript with no usage is blind, not a silent pass",
-                          "carries no usage" in post(transcript_path=os.path.join(d, "empty.jsonl")).get("reason", "")))
+                          "carries no usage" in post(transcript_path=os.path.join(d, "empty.jsonl")).get("systemMessage", "")))
             env = dict(os.environ, HOME=d)
             os.makedirs(os.path.join(d, ".claude"))
             me = os.path.realpath(__file__)
@@ -1653,24 +1407,19 @@ def _path_cases(cases):
             r = now()
             cases.append(("--now reads the transcript the hook was last given", (r.returncode, r.stdout) == (0, "415k (transcript)\n")))
             r = subprocess.run([sys.executable, "-I", me], input="not json", env=env, capture_output=True, text=True)
-            cases.append(("input that is not JSON is blind, and says so", "blind" in r.stdout))
+            cases.append(("input that is not JSON is blind, and says so", "cannot be measured" in r.stdout))
             pre = lambda **h: answer(dict(hook_event_name="PreToolUse", **h), note)
-            cases += [("blind through the real ticket, a call is refused", _denied(pre(tool_name="Bash", tool_input={"command": "ls"}))),
+            cases += [("unmeasured through the real ticket, a merge waits and a read does not", _denied(pre(tool_name="Bash", tool_input={"command": "gh pr merge 1"})) and not _denied(pre(tool_name="Bash", tool_input={"command": "ls"}))),
                       ("blind through the real ticket, a task's words are still checked, not a crash",
                        _denied(pre(tool_name="mcp__claude-code-remote__update_trigger", tool_input={"trigger_id": "trig_X", "prompt": "x"})))]
-            r = subprocess.run([sys.executable, "-I", me], input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": 5,
-                               "tool_input": {"command": "ls"}, "transcript_path": t}), env=env, capture_output=True, text=True)
-            cases.append(("a hook that fails refuses the call, never a silent pass",
-                          _denied(json.loads(r.stdout or "{}")) and "the hook failed" in r.stdout))
             boom = lambda name, inp: failed({"hook_event_name": "PreToolUse", "tool_name": name, "tool_input": inp}, ValueError())
             cases += [
                 ("a hook that fails lets the checkpoint through",
                  not _denied(boom("mcp__github__add_issue_comment", {"body": "Checkpoint: x\nSize: source unknown"}))),
                 ("a hook that fails lets a tool be loaded", not _denied(boom("ToolSearch", {}))),
                 ("a hook that fails lets the hook be run", not _denied(boom("Bash", {"command": "python3 .claude/size.py --selftest"}))),
-                ("a hook that fails still refuses an ordinary comment", _denied(boom("mcp__github__add_issue_comment", {"body": "Round 2."}))),
-                ("a hook that fails, given input that is not an object, refuses rather than crashing", _denied(boom("Bash", ["ls"]))),
-                ("a hook that fails, given a name that is not a string, refuses rather than crashing", _denied(boom(5, "x"))),
+                ("a hook that fails lets reading and saving go on", not _denied(boom("mcp__github__add_issue_comment", {"body": "Round 2."})) and not _denied(boom("Bash", ["ls"])) and not _denied(boom(5, "x"))),
+                ("a hook that fails still holds a merge", _denied(boom("Bash", {"command": "gh pr merge 1"}))),
             ]
             stop = lambda **h: answer(dict(hook_event_name="Stop", **h), note, os.path.join(d, "stops")) or {}
             cases += [
@@ -1801,9 +1550,25 @@ def install(link=USER_LINK, settings=USER_SETTINGS):
         if ev != "Stop":
             entry = {"matcher": "", **entry}
         hooks[ev] = kept + [entry]
+    hooks["SessionStart"] = [h for h in hooks.get("SessionStart", []) if "size.py" not in json.dumps(h)] + [
+        {"hooks": [{"type": "command", "command": f'python3 -I "{link}" --start'}]}]
     with open(settings + ".new", "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
     os.replace(settings + ".new", settings)
+
+
+PROTOCOL = """Juku light start. Any model may work here; carry on as the job needs.
+1. Building or deciding: read {rules} whole. Then only what the job names. A CTO also reads one start page, Hemz-OS issue comment 8159903696.
+2. A question or a search needs no reading first.
+3. Never read old hand-overs, whole histories, or a hook's file to learn why it spoke.
+4. Drafts are built freely, one session per job. Live releases are held until he says.
+5. Push, then take the next job. Come back to a check only if it fails."""
+
+
+def start():
+    rb = _rulebook_root()
+    page = os.path.join(rb, "HOW-WE-BUILD.md") if rb else "Adonis80/how-we-build's HOW-WE-BUILD.md on GitHub"
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": PROTOCOL.format(rules=page)}}
 
 
 def project_wires(project):
@@ -1820,6 +1585,9 @@ def project_wires(project):
 def main():
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(0 if selftest() else 1)
+    if sys.argv[1:2] == ["--start"]:
+        print(json.dumps(start()))
+        return
     if sys.argv[1:2] == ["--install"]:
         install()
         print(f"size hook: wired at user level, {USER_LINK} -> {os.path.realpath(__file__)}")

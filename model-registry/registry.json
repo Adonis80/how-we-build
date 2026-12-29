@@ -290,6 +290,14 @@
       "anthropic/claude-sonnet-5"
     ]
   },
+  "session_limits": {
+    "about": "The one place a session's size limit is set: exact model id to [window, reserved headroom] in tokens, read by .claude/size.py. A model not here gets a cautious default and a warning, never a lock (his approval, 29 December 2026).",
+    "models": {
+      "claude-fable-5-2": [380000, 42000],
+      "claude-opus-5-6": [380000, 42000],
+      "claude-haiku-5-5": [380000, 42000]
+    }
+  },
   "roles": {
     "reviewer-main": {
       "model": "z-ai/glm-5.3-flash",
