@@ -2,9 +2,9 @@
 
 Scope: every session, in either stack. Open when: the Juku OS Project's session starts, deciding to stay or start fresh, before starting a session or leaving one, and when a session relays for him as an assistant.
 
-**Stay or start fresh** (his rulings, 10, 25 and 26 September 2026). The session decides this itself, at a boundary: a slice merged, a slice parked, a question settled. It carries on while the next item fits comfortably before the size hook's warning, and starts no fresh session after barely any work. Once the hook warns, it finishes the step in hand and hands over (`HOW-WE-BUILD.md`, *Context and handover*).
+**Stay or start fresh** (his rulings, 10, 25 and 26 September 2026). The session decides this itself, at a boundary: a slice merged, a slice parked, a question settled. It carries on while the next item fits comfortably before the size hook's warning, and starts no fresh session after barely any work. What it does when the hook warns: `HOW-WE-BUILD.md`, *Context and handover*.
 
-**Stop on degradation**: the repository disproves something the session asserted, the same failure repeats, the session cannot state the slice, next action and open findings without reconstructing them, or the history was compacted. Finish the operation in hand, write the handover and stop.
+**Stop on degradation**: the repository disproves something the session asserted, the same failure repeats, the session cannot state the slice, next action and open findings without reconstructing them. Finish the operation in hand, write the handover and stop.
 
 **Leaving.** Every durable fact goes into GitHub, and the pull request and roadmap stand alone. The last comment says what is done, what is left, and what would unblock anything parked. A product session also answers *Any material system improvement or independently sellable piece found?* (`library/ideas-for-later.md`).
 

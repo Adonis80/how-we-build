@@ -60,7 +60,13 @@ Before removing anything check what links to it, builds from it or restores from
 
 Search and bound each result before loading it. Never dump a repository, history or old prompt.
 
-**The size hook** warns a session when its context is filling. It never blocks a call, and if it breaks, work carries on. The one copy is `size-hook/` here, installed by each cloud environment's setup script and used in every repository. Every model's limits are in `size-hook/limits.json`; `"on": false` there is the off switch. A change to it goes straight to main, with no review and no long test, and running sessions fetch it within ten minutes. At its warning finish the step in hand and hand over.
+**The size hook** warns a session when its context is filling. It never blocks a call, and if it breaks, work carries on. The one copy is `size-hook/` here, installed by each cloud environment's setup script and used in every repository. Every model's limits are in `size-hook/limits.json`; `"on": false` there is the off switch. A change to it goes straight to main, with no review and no long test, and running sessions fetch it within ten minutes. At its warning write what is settled into the brief or pull request and carry on: the session then shortens its own memory and continues in the same chat. Hand over only if it passes its limit unshortened or its quality slips.
+
+**Make one session last** (his order, 30 December 2026: hours of work in one session, 400,000 tokens at most). A session's first message costs about 77,000; what fills the rest is what it reads. So the lead keeps the goal, the decisions and the joins, and helpers keep the raw material.
+- **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research, a browser walk. It answers in under 300 words, with file and line. A helper's reading never enters the lead's context.
+- **Measure before opening.** Check a file's or page's size first. Take the lines needed. Never open embedded pictures as text, or list more than 20 sessions.
+- **Write it down as it is settled.** The brief or pull request holds each decision, so nothing depends on memory.
+- **Pick the cheapest helper that does it well:** finding and reading, the mechanical seat; ordinary code, the implementation seat; prices, saved versions and joins stay with the lead. A helper gets the goal, its files and what done looks like. Two never write the same file.
 
 The PR carries goal, acceptance, what is done, what is left, evidence and preview. A checkpoint or brief gives facts and goals, never the method. See library/session-changeover.md.
 

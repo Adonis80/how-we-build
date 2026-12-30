@@ -54,7 +54,8 @@ def warning(limits, model, used, seen):
     if band <= told:
         return None
     return (f"Size hook: {used:,} of {usable:,} usable tokens on {name} ({used * 100 // usable}%). "
-            "Finish the step in hand, then hand over to a fresh session. Nothing is blocked.")
+            "Write what is settled into the brief or pull request and carry on: the session shortens itself and continues. "
+            "Hand over only past the limit or if quality slips. Nothing is blocked.")
 
 
 def main():
