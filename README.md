@@ -1,12 +1,10 @@
 # Juku operating index
 
-Start at [How we build](HOW-WE-BUILD.md). This index selects applicable material. Public repository, no customer data, prices or secrets. The charter explains decision rights. AGENTS.md briefs the protected reviewer. Old trees, decision records and papers are evidence for a specific question only. Never use them to boot or resume.
+Start at [How we build](HOW-WE-BUILD.md). This index selects applicable material. Public repository, no customer data, prices or secrets. The charter explains decision rights. Old trees, decision records and papers are evidence for a specific question only. Never use them to boot or resume.
 
 ## Products under this rulebook
 
-For Hemz follow [Build](HOW-WE-BUILD.md#build). Read its `AGENTS.md` whole, the foundations required by its Pre-flight, the shared carry list, product purpose and cross-cutting rules, money milestones, Q1 and only the commissioned passages. Historical order, tickets and open items supply no work.
-
-For other products (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed. A session whose task carries a ticket reads instead only the pieces its ticket names (`library/session-changeover.md`, *The ticket*).
+For a product (decision 0015): itsFor other products (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed.
 
 - **Myst** — `https://github.com/Adonis80/myst` (private; paused 28 Oct 2026, his word). The App for Perfume Collectors: a Personal Nose that learns a person's taste, samples picked for them, and the value on collectors' shelves.
 - **Hemz OS** — `https://github.com/Adonis80/Hemz-OS` (private). The operating system for an alterations business, grown out of Alma's Alterations in Brighton.
@@ -38,9 +36,7 @@ The list, and how a repository makes itself current: `library/carries-sessions.m
 | `library/his-opener.md`: *His opener* | a session he opens starts, the platform's consent guard refuses an act, or a session leaves with an act parked for his consent |
 | `library/two-stacks.md`: *The two stacks* | choosing the lead or its effort, starting, handing over or finishing work in either stack, deciding whether a job needs code mode, or a job that needs hands |
 | `library/max-subagent.md`: *The max subagent* | a lead hands its max piece on, or a product sets up or checks its max subagent file |
-| `library/reviewer.md`: *The independent reviewer* | working out who reviews a change, asking for a read, judging whether a commit is cleared, writing a repository's Review guidelines, checking a product's gate, or changing the review machinery |
-| `library/reviewer-parking.md`: *The independent reviewer: parking* | about to park a slice, or the reviewer seems out |
-| `library/model-registry.md`: *The model registry* | asking which model holds a role, what a read resolved to, or switching the model behind a role |
+| `library/model-registry.md`: *The model registry* | asking which model holds a role, or switching the model behind a role |
 | `library/consultant.md`: *The consultant* | asking the consultant for anything, answering its findings, settling a big idea with it, or setting its standing instructions, or it cannot be reached |
 | `library/ideas-for-later.md`: *Ideas for later* | a session spots an improvement it will not build now, a roadmap read shows ideas due for review, a session closes, or a `proposal` issue is raised, ranked or debated |
 | `library/product-joins.md`: *How a product joins* | adding a product to the map, or setting up its repository |
@@ -49,7 +45,7 @@ The list, and how a repository makes itself current: `library/carries-sessions.m
 | `library/board-proposals-card.md`: *The Roadmap: the proposals card* | changing the proposals card, or checking it against what he approved |
 | `library/deploy.md`: *The deploy, in shape* | building or changing a product's deploy |
 | `library/money.md`: *Money out waits for money in* | anything would cost money or spend a capped allowance, or a product's hosting plan comes up |
-| `library/changing-the-rulebook.md`: *Changing the rulebook* | changing a rule, proposing, prioritising or merging a change to this repository |
+| `library/changing-the-rulebook.md`: *Changing the rulebook* | changing a rule, proposing or prioritising a change to this repository, or setting an item's level |
 | `library/rulebook-files.md`: *What each file here is for* | asking what a root file or a decision issue is for, or why this repository is public |
 | `library/upgrade-log.md`: *The upgrade log* | proposing an upgrade, or the Chairman asks what changed |
 | `library/system-map.md`: *How Juku OS fits together* | explaining how Juku OS fits together, or finding which part owns what |

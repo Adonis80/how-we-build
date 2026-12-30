@@ -63,13 +63,13 @@ product repository + PR
   durable state and handover
         |
         v
-builder + deterministic checks
+builder
         |
         v
 preview / acceptance
         |
         v
-protected merge -> deploy -> smoke -> rollback if needed
+merge -> deploy -> smoke -> rollback if needed -> checks report
 ```
 
 `Adonis80/how-we-build` contains only global development rules and shared design method. Each product has its own private repository. Products do not depend on one another for project truth.
@@ -88,7 +88,7 @@ Anthropic development uses Claude/Cowork/Code through the best current route to 
 
 Only one provider owns a slice at a time. At a clean checkpoint, opening the other provider and sending `build` transfers ownership. The outgoing provider does not prepare a prose explanation for the incoming provider; it prepares the PR and repository.
 
-Which model leads is the Chairman's, and changes as the models do; because the rules are written by role, that swap costs nothing — the lead is a role no machine here runs. A model a machine runs, such as the reviewer, is another matter: `library/model-registry.md` says who holds each role today. What each stack can actually do, and how its workspace is configured, lives in `README.md` and the library pages its index names, which change faster than this Charter.
+Which model leads is the Chairman's, and changes as the models do; because the rules are written by role, that swap costs nothing — the lead is a role no machine here runs. `library/model-registry.md` says who holds each role today. What each stack can actually do, and how its workspace is configured, lives in `README.md` and the library pages its index names, which change faster than this Charter.
 
 A new provider in future earns one adapter. It does not justify another roadmap, state store, handover format or copy of the global rules.
 
@@ -146,7 +146,7 @@ Business invariants such as pricing, permissions or transformations should be ex
 
 Material user-facing design is accepted by Dhayan by looking at the working result. He is not asked to inspect code. In a product whose look is agreed, a user-facing change that stays inside the kit and his look guide is not put to him first, save what that section keeps his (his ruling, 18 November 2026, `library/hypersolid.md`, *His look guide*).
 
-Independent cold review is required where `HOW-WE-BUILD.md` says so. Review is a check on the change, not a second permanent CTO.
+No review and no check comes before a merge or a release: checks run on the live product and report (his order, 29 December 2026, `HOW-WE-BUILD.md`, *The loop*).
 
 ## 10. PR as handover
 
@@ -178,20 +178,20 @@ Autonomy is the default inside reversible technical work. Restrict authority, no
 
 Development agents may use the internet needed for ordinary dependencies and development services. Prefer scoped/common-development access to unrestricted access where the provider supports it.
 
-Secrets belong in provider or repository secret stores, never ordinary repository files or prompts. Add them only when a real product need requires them. Use least-privilege repository access and protected `main`.
+Secrets belong in provider or repository secret stores, never ordinary repository files or prompts. Add them only when a real product need requires them. Use least-privilege repository access.
 
 Dhayan must approve new spending, wider permissions, raw-secret exposure, destructive production-data changes, domains/DNS/legal commitments and other irreversible/high-consequence actions.
 
-The lead may never: write directly to protected `main` or force-push it; disable, weaken or skip a required check to make work pass; quarantine or delete a test to go green; expose a secret in a prompt, a log or a repository file; delete a repository, an archive or production data; grant itself wider permissions; or merge a material user-facing change before the Chairman has accepted it, save, in a product whose look is agreed, a user-facing change that stays inside the kit and his look guide, what that section keeps his still his (`library/hypersolid.md`, *His look guide*).
+The lead may never: force-push `main`; quarantine or delete a test to go green; expose a secret in a prompt, a log or a repository file; delete a repository, an archive or production data; grant itself wider permissions; or merge a material user-facing change before the Chairman has accepted it, save, in a product whose look is agreed, a user-facing change that stays inside the kit and his look guide, what that section keeps his still his (`library/hypersolid.md`, *His look guide*).
 
 ## 13. Changing the development system
 
 System changes are expensive because they affect every product. A change is justified by either:
 
-- Dhayan's explicit ruling about how he wants the system to work, which since 4 November 2026 includes a change Astra and the CTO agree and the independent review passes (his standing ruling, `juku-library/DECISION-0023-STANDING-RULING.md`); or
+- Dhayan's explicit ruling about how he wants the system to work, which since 4 November 2026 includes a change Astra and the CTO agree (his standing ruling, `juku-library/DECISION-0023-STANDING-RULING.md`); or
 - the same material failure in two separate product tasks, or one severe security or data-loss incident, where ordinary product repair is insufficient.
 
-The case is made where the change is made — in the pull request — and carries the evidence of the failure, a cause that could be proved wrong, and why repairing the product would not do. Prefer the smallest reversible intervention; compare it with doing nothing; say what success would look like. One system experiment runs at a time. The lead proposing a major change does not clear it: the independent cold review does. A change that fails is reverted and deleted, never left standing as a dormant layer.
+The case is made where the change is made — in the pull request — and carries the evidence of the failure, a cause that could be proved wrong, and why repairing the product would not do. Prefer the smallest reversible intervention; compare it with doing nothing; say what success would look like. One system experiment runs at a time. A change that fails is reverted and deleted, never left standing as a dormant layer.
 
 Removing a rule, or correcting wording, needs none of this.
 
