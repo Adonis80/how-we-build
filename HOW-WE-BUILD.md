@@ -66,6 +66,7 @@ Search and bound each result before loading it. Never dump a repository, history
 - **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research, a browser walk. It answers in under 300 words, with file and line. A helper's reading never enters the lead's context.
 - **Measure before opening.** Check a file's or page's size first. Take the lines needed. Never open embedded pictures as text, or list more than 20 sessions.
 - **Write it down as it is settled.** The brief or pull request holds each decision, so nothing depends on memory.
+- **Every product carries the helpers and settings** that make this work: library/long-sessions.md.
 - **Pick the cheapest helper that does it well:** finding and reading, the mechanical seat; ordinary code, the implementation seat; prices, saved versions and joins stay with the lead. A helper gets the goal, its files and what done looks like. Two never write the same file.
 
 The PR carries goal, acceptance, what is done, what is left, evidence and preview. A checkpoint or brief gives facts and goals, never the method. See library/session-changeover.md.
