@@ -20,8 +20,6 @@ Scope: every session, in either stack. Open when: the Juku OS Project's session 
 
 **"You" is Claude as a whole** (his word, 19 November 2026, [#433](https://github.com/Adonis80/how-we-build/issues/433#issuecomment-7017059228)). A question he puts to an assistant is answered from the lead's model or a higher-intelligence one and brought back to him.
 
-**The assistant's sweep** (his words, 26 and 27 November 2026, [#433](https://github.com/Adonis80/how-we-build/issues/433#issuecomment-7215011946): *"And yes, resweep every 30 minutes."* and *"the quiet hours will be midnight till 8 AM."*). The assistant looks at every session every 30 minutes, tells him what needs him, passes failures to the lead, and archives sessions whose last message ends ARCHIVE. In quiet hours, by his own clock, it sweeps only while a session is active and holds what it would tell him, unless something fails. This is the one clock that wakes a session, and it wakes the assistant's alone.
-
 **The Juku OS Project's session** (head office). When he opens it while work is running it starts nothing new there and tells him in one line what is running and what landed. When work has dropped and an item is ready, it starts the next session without offering to.
 
-**ARCHIVE.** A session's last message, when nothing is left to wake it, ends with the word ARCHIVE. The sweep archives it, or he may.
+**ARCHIVE.** A session's last message, when nothing is left to wake it, ends with the word ARCHIVE. He archives it, or the lead does on his word.
