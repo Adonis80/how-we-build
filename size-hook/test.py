@@ -4,6 +4,7 @@ empty home, a person's own home, twice over, off and on. Run it before a push; m
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,18 @@ seen = {}
 assert "no limit" in hook.warning(limits, "claude-new-9", 10, seen)
 assert hook.warning(limits, "claude-new-9", 20, seen) is None
 print("size hook: ok")
+
+for event, start in (("SessionStart", "**How a session works here**"), ("PreCompact", "Keep, in this order")):
+    said = subprocess.run([sys.executable, "-I", os.path.join(here, "hook.py")], text=True, capture_output=True,
+                          input=json.dumps({"hook_event_name": event, "session_id": "t", "transcript_path": "/nowhere"}))
+    assert said.returncode == 0 and said.stdout.startswith(start) and len(said.stdout) < 10000, event  # the platform's cap
+with open(os.path.join(here, "..", "DEFAULTS.md"), encoding="utf-8") as f:  # the names said are the names approved
+    names = re.findall(r"^\| \d+ \| \*\*(.+?)\*\*", f.read(), re.M)
+with open(os.path.join(here, "method.md"), encoding="utf-8") as f:
+    method = f.read()
+for i, name in enumerate(names, 1):
+    assert f"{i} {name}".lower() in method.lower(), f"method.md does not name default {i}, {name}"
+assert len(names) == 13
 
 subprocess.run([sys.executable, "-I", os.path.join(here, "trim.py"), "--selftest"], check=True)
 
@@ -58,7 +71,7 @@ with tempfile.TemporaryDirectory() as home:  # an empty machine, installed twice
         assert kit.install(home, True) == []
         s = settings(home)
         assert s["autoCompactWindow"] == 400000 and s["bashOutputMaxChars"] == 12000
-        assert [len(s["hooks"][e]) for e in ("PostToolUse", "UserPromptSubmit", "PreCompact")] == [2, 1, 1]
+        assert [len(s["hooks"][e]) for e in ("PostToolUse", "UserPromptSubmit", "PreCompact", "SessionStart")] == [2, 1, 1, 1]
         assert sorted(os.listdir(os.path.join(home, ".claude/agents"))) == ["maker.md", "scout.md", "walker.md"]
     assert kit.install(home, False) == [] and settings(home) == {} and os.listdir(os.path.join(home, ".claude/agents")) == []
 with tempfile.TemporaryDirectory() as home:  # a person's own settings and helper stay theirs, on and off

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Puts the long-session method on a machine, for every repository opened there:
-the size hook, the result trimmer, what to keep when memory is shortened, the
+the size hook, the method said at each start and after each shortening, the
+result trimmer, what to keep when memory is shortened, the
 400,000 window, the output cap, and the helpers scout, maker and walker.
 
 A cloud environment's setup script runs:
@@ -22,8 +23,9 @@ import urllib.request
 URL = os.environ.get("JUKU_SIZE_HOOK_URL", "https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook")
 SETTINGS = {"autoCompactWindow": 400000, "bashOutputMaxChars": 12000}
 HELPERS = ("scout", "maker", "walker")
-LIVE = ("hook.py", "limits.json", "trim.py", "compact.md")  # run.sh fetches these again while a session runs
+LIVE = ("hook.py", "limits.json", "trim.py", "compact.md", "method.md")  # run.sh fetches these again while a session runs
 EVENTS = (("PostToolUse", None, ""), ("UserPromptSubmit", None, ""), ("PreCompact", None, ""),
+          ("SessionStart", "startup|clear|compact", ""),
           ("PostToolUse", "mcp__.*", " trim.py"))
 
 
