@@ -9,7 +9,9 @@ A push to main reaches every session within about 15 minutes, new ones included.
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 
 STEP = 5  # after the first warning, warn again each time this % of the window fills
 
@@ -59,6 +61,20 @@ def warning(limits, model, used, seen):
             "brief or pull request, with his latest words and what is next. Then carry on. Nothing is blocked, and this is no reason to hand over.")
 
 
+def refresh(stamp, now):
+    """A cloud machine may start from a snapshot up to two days old, installer and all. When what is
+    here was not put in within the hour, the installer on main runs again, behind the session."""
+    try:
+        if now - os.path.getmtime(stamp) < 3600:
+            return False
+    except OSError:
+        return False  # not a machine the installer set up
+    url = os.environ.get("JUKU_SIZE_HOOK_URL", "https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook")
+    subprocess.Popen(["bash", "-c", 'curl -fsSL -m 20 "$0/install.py" | python3 -I -', url], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "limits.json"), encoding="utf-8") as f:
@@ -71,6 +87,8 @@ def main():
     if words:
         with open(os.path.join(here, words), encoding="utf-8") as f:
             print(f.read().strip())
+        if call.get("source") == "startup":
+            refresh(os.path.expanduser("~/.claude/juku-kit.json"), time.time())
         return
     turn = newest_turn(call["transcript_path"])
     if not turn:

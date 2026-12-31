@@ -63,6 +63,14 @@ def settings(home, new=None):
         return json.load(f)
 
 
+with tempfile.TemporaryDirectory() as home:  # only a stale kit is put in again, and only where there is one
+    os.environ["JUKU_SIZE_HOOK_URL"] = "file:///nowhere"
+    stamp = os.path.join(home, "juku-kit.json")
+    assert hook.refresh(stamp, 1e10) is False
+    kit.write(stamp, b"{}")
+    at = os.path.getmtime(stamp)
+    assert hook.refresh(stamp, at + 60) is False and hook.refresh(stamp, at + 7200) is True
+
 kit.fetch = local
 for name in kit.LIVE:  # the loader fetches the same list
     assert name in local("run.sh").decode(), name
