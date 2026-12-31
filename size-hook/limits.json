@@ -1,5 +1,6 @@
 {
   "on": true,
+  "trim": true,
   "models": {
     "claude-opus-5-6": {"usable": 400000, "warn_at": 360000},
     "claude-opus-5-5": {"usable": 400000, "warn_at": 360000},

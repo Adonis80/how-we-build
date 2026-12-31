@@ -65,6 +65,10 @@ def main():
     call = json.load(sys.stdin)
     if not limits.get("on") or call.get("agent_id"):
         return
+    if call["hook_event_name"] == "PreCompact":  # what is printed here tells the summary what to keep
+        with open(os.path.join(here, "compact.md"), encoding="utf-8") as f:
+            print(f.read().strip())
+        return
     turn = newest_turn(call["transcript_path"])
     if not turn:
         return
