@@ -89,6 +89,6 @@ One line each, written by the session or the one that archives it. *Held after* 
 | CTO, Hemz OS | 30 Dec 15:01, 18 h 20 m | 8.5 h by its 16th hour | about 12 times | 87,000 to 104,000 | what was already built, so some was built again | he asked for a clean hand-over |
 | Advisor | 30 Dec 16:34, 23 h 54 m and going | 4.9 h | 8 times | not measured | not measured | still open when counted |
 | CTO, Hemz OS, the next | 31 Dec 09:20, 7 h 5 m and going | not measured | about 8 times | not measured | not measured | still open when counted |
-| CTO, the build method | 31 Dec 17:21, going | since it opened | once so far | 93,794 | nothing found missing yet | still open when counted |
+| CTO, the build method | 31 Dec 17:21, going | since it opened | twice so far, 17:44 and 20:02 | 93,794, then 134,647 | nothing found missing yet | still open when counted |
 
 Before 14:38 on 30 December sessions were told to leave at a line. Three did, at 362,000, 412,000 and 490,000 of 1,000,000, none with its memory shortened once. They were not full; they were told to go.
