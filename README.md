@@ -30,7 +30,7 @@ The list, and how a repository makes itself current: `library/carries-sessions.m
 |---|---|
 | `library/hypersolid.md`: *HyperSolid* | a product's map or a screen is new or reworked, before code |
 | `library/juku-style.md`: *HyperSolid: the Juku style* | a screen is designed, built or reviewed, or a design brief is written |
-| `library/voice-native.md`: *Voice Native* | work touches a product's assistant or its actions, or a screen's spoken path is mapped or built |
+| `library/voice-native.md`: *Voice Native* | work adds or changes a screen (one assistant icon, one way to talk, every language), touches a product's assistant or its actions, or a screen's spoken path is mapped or built |
 | `library/carries-sessions.md`: *What every product carries* | setting up or checking a product's repository or what its checks run, or a slice touches money milestones, evidence or the product's own pages |
 | `library/session-changeover.md`: *Session changeover* | the Juku OS Project's session starts, deciding to stay or start fresh, before starting a session or leaving one, and when a session relays for him as an assistant |
 | `library/his-opener.md`: *His opener* | a session he opens starts, the platform's consent guard refuses an act, or a session leaves with an act parked for his consent |
