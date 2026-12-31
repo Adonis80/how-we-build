@@ -1,361 +1,145 @@
-/* ═══ JUKU STYLE — the one look every screen in every product matches ═══
-   Lifted from the screens he approved by picture on 4 November 2026:
-     hemz-library/design/price-calculator/2026-11-04-R2-Main.dc.html
-     hemz-library/design/price-calculator/2026-11-04-R2-Along-the-hem.dc.html
-   and from the shared sheet both screens load (hemz-library/design/whole-day/
-   2026-10-30-R6-style.css): its tokens, themes, base rules and the classes the
-   screens use from it (.r6, .tbtn, .mutebtn, .brand, .rule, .turq/.gold/...).
-   Every value is verbatim, save the choice control, the typed line and the row of choices, which follow his
-   picks of 12 November 2026 from the control studies (library/juku-style.md). Where a value was written inline in the screens
-   (style="...") it is turned into a class here and marked INLINE. Where the two
-   screens disagree, the comment says which one this kit follows.
-   Source names are in brackets: [--ground], [.pf-row].
-   Themes: dark is the default; light and midnight are switched by
-   html[data-theme="light"|"midnight"], as in the source (no automatic switch). */
+/* ═══ THE JUKU KIT — the one look of every screen in every product ═══
+   Drawn from the screens he approved on 31 December 2026 and his ten rules
+   (library/juku-style.md). Product screens use these tokens and classes and
+   add no size, gap or timing of their own. Loads nothing from outside.
+   Dark is the default; <html data-theme="light"> is light.
+   ═══════════════════════════════════════════════════════════════════════ */
 
-/* ─── 1. TOKENS ─────────────────────────────────────────────────────────── */
+/* 1. TOKENS ─────────────────────────────────────────────────────────── */
 :root{
-  /* ground and surfaces */
-  --j-ground:#08090a;                 /* [--ground] the screen */
-  --j-panel:#0e0f11;                  /* [--panel] kept as history only: no rule uses it; .j-btn carries no fill since 12 Nov 2026 */
-  --j-panel-2:#131417;                /* [--panel-2] the (i) explainer sheet */
-  /* ink */
-  --j-ink:#FFFDF7;                    /* [--ink] names, figures, title */
-  --j-mute:#E0DCCE;                   /* [--mute] lead, total label, line label */
-  --j-mute-2:#BFB9A9;                 /* [--mute-2] crumb, operator, rule number, subline, band, brand */
-  --j-ghost:#9C9686;                  /* [--ghost] the › that says "opens" */
-  /* meanings — one each */
-  --j-gold:#FFB01F;                   /* [--brass] money, director's word, selected, back, add — as text */
-  --j-gold-dim:rgba(255,176,31,.2);   /* [--brass-dim] kept as history only: no rule uses it, and no control carries a fill (12 Nov 2026) */
-  --j-turq:#3DF2DC;                   /* [--measure] a measured figure and its unit */
-  --j-green:#4DFFA3;                  /* [--signal] done */
-  --j-red:#FF6A5A;                    /* [--alert] a stop */
-  /* hairlines */
-  --j-line:rgba(255,255,255,.10);     /* [--line] border of a control; edge of the explainer */
-  --j-line-soft:rgba(255,255,255,.055); /* [--line-soft] THE hairline above a total; bar rule; row press */
-  --j-line-strong:rgba(255,255,255,.16);/* [--line-strong] control border on hover */
-  --j-hair:1px;                       /* every line is 1px */
-  /* translucent mixes used in the screens (verbatim percentages) */
-  --j-gold-edge:color-mix(in srgb,var(--j-gold) 50%,transparent);    /* selected control border [.tbtn.on] */
-  --j-green-edge:color-mix(in srgb,var(--j-green) 45%,transparent);  /* Done border [.pf-done] */
-  --j-bar-fade:linear-gradient(180deg,var(--j-ground) 62%,color-mix(in srgb,var(--j-ground) 0%,transparent)); /* [.pf-chrome] */
-  --j-veil:linear-gradient(180deg,color-mix(in srgb,var(--j-ground) 66%,transparent) 0%,color-mix(in srgb,var(--j-ground) 38%,transparent) 75%); /* [.pf-lvl.deep] */
-  --j-wash:radial-gradient(1200px 560px at 8% -10%, rgba(196,162,101,.055), transparent 62%); /* [body::before] page wash */
-  --j-shadow-sheet:0 30px 50px -20px rgba(0,0,0,.95); /* [.pf-info] the only shadow */
-
-  /* type */
-  --j-display:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif; /* [--display] */
-  --j-body:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;    /* [--body] */
-  --j-serif:ui-serif,'New York','Iowan Old Style',Georgia,serif;  /* [--serif] hero money only */
-  --j-fs-hero:42px;     /* hero money */
-  --j-fs-big:30px;      /* total; opened-level figure */
-  --j-fs-title:27px;    /* level title */
-  --j-fs-fig:20px;      /* row figure; operator */
-  --j-fs-name:16px;     /* part name; step figure */
-  --j-fs-chev:15px;     /* › */
-  --j-fs-body:13.5px;   /* body; step name; back; confirm line; pick */
-  --j-fs-lead:12.5px;   /* lead; line label; explainer; unit beside a figure */
-  --j-fs-ctl:11.5px;    /* add; control text */
-  --j-fs-sub:10.5px;    /* subline; note under a figure */
-  --j-fs-band:10px;     /* band heading; rule number */
-  --j-fs-crumb:9.5px;   /* crumb; total label; brand */
-  --j-fw-regular:400;
-  --j-fw-figure:450;    /* figures and operators */
-  --j-fw-medium:500;    /* names, total, back, add, band */
-  --j-fw-title:600;     /* title, brand */
-  --j-ls-brand:.2em;
-  --j-ls-crumb:.16em;
-  --j-ls-band:.14em;    /* band, rule number */
-  --j-ls-sub:.12em;     /* total label */
-  --j-ls-ctl:.02em;     /* add, control */
-  --j-ls-title:-.02em;
-  --j-ls-hero:-.01em;
-  --j-lh-tight:1;       /* title, hero, total, operator */
-  --j-lh-fig:1.15;      /* row figure */
-  --j-lh-name:1.3;      /* part name */
-  --j-lh-label:1.35;    /* line label */
-  --j-lh-body:1.45;     /* body */
-  --j-lh-lead:1.55;     /* lead, explainer */
-
+  color-scheme:dark;
+  /* ground, words, layers */
+  --j-ground:#000; --j-ink:#FFFDF7; --j-ink-2:#D2CEC2; --j-ink-3:#ABA698;
+  --j-surface:#141414; --j-hair:rgba(255,255,255,.09); --j-track:rgba(255,255,255,.06); --j-line-field:#7D7A70;
+  --j-sheen:linear-gradient(165deg,rgba(255,255,255,.085),rgba(255,255,255,0) 50%);
+  --j-lift:0 14px 24px -14px rgba(0,0,0,.5); --j-lift-sheet:0 -30px 60px -20px rgba(0,0,0,.6);
+  /* colour, one meaning each */
+  --j-turq:#3DF2DC;   /* free, or tap here */
+  --j-gold:#FFB01F;   /* it needs you */
+  --j-red:#FF7B86;    /* late, or a stop */
+  --j-btn:#FFFDF7; --j-btn-ink:#000;   /* the one strong button */
+  /* kinds of thing, in a picture that has a key */
+  --j-kind-1:#4C8DFF; --j-kind-2:#2FCF92; --j-kind-3:#FFB23E; --j-kind-4:#A4E24A; --j-kind-5:#FF7FC2; --j-kind-6:#8BDDFF; --j-kind-7:#A886FF;
+  /* words: six sizes, and one figure in the picture */
+  --j-sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  --j-t-title:25px; --j-t-section:18px; --j-t-name:16px; --j-t-body:14px; --j-t-note:13px; --j-t-label:12px; --j-t-figure:40px;
   /* space */
-  --j-gutter:14px;          /* side gutter everywhere */
-  --j-bar-h:64px;           /* top bar height */
-  --j-bar-pad-top:8px;
-  --j-bar-gap:9px;
-  --j-level-top:76px;       /* level padding under the bar */
-  --j-level-bottom:26px;
-  --j-head-gap:7px;         /* crumb / title / lead */
-  --j-head-after:10px;
-  --j-gap:10px;             /* between columns in a row */
-  --j-row-h:68px;           /* part row */
-  --j-row-pad:10px;
-  --j-step-h:52px;          /* step row; pick button */
-  --j-step-pad:6px;
-  --j-line-h:76px;          /* opened-level line */
-  --j-line-pad:14px;
-  --j-hero-h:92px;          /* INLINE: hero total row on the formula level */
-  --j-hero-pad-top:18px;    /* INLINE: same row */
-  --j-hero-line-h:96px;     /* INLINE: hero total line on an opened level */
-  --j-band-h:40px;          /* INLINE: band row */
-  --j-indent:32px;          /* INLINE: add / confirm indent = operator 22 + gap 10 */
-  --j-target:44px;          /* every tap target at least */
-  --j-op-w:22px;            /* operator column */
-  --j-n-w:12px;             /* rule-number column */
-  --j-chev-w:10px;          /* › column */
-
+  --j-gutter:18px; --j-between:28px; --j-near:4px; --j-gap:13px; --j-tap:44px; --j-row:66px; --j-nav:84px;
   /* corners */
-  --j-r-control:2px;        /* rows, buttons */
-  --j-r-surface:3px;        /* from CONSTITUTION Tokens ("3px surfaces"); not drawn in these two screens */
-
+  --j-r-card:22px; --j-r-btn:16px; --j-r-icon:15px; --j-r-tile:14px; --j-r-sheet:30px;
   /* motion */
-  --j-ease:cubic-bezier(.22,1,.36,1); /* [--ease] */
-  --j-t-fast:150ms;                   /* [--t-fast] press, hover */
-  --j-t:260ms;                        /* [--t] sheet default; not used by these screens */
-  --j-t-slow:420ms;                   /* [--t-slow] drill-in */
-  --j-t-press:60ms;                   /* button press */
-  --j-rise:.5s;                       /* row rise-in */
-  --j-rise-step:45ms;                 /* stagger between rows */
-  --j-rise-y:12px;
-  /* field and tabs: his picks of 12 Nov 2026 (Field B, Choice E), values as the studies drew them */
-  --j-field-h:48px;                   /* a typed line's height */
-  --j-tab-gap:28px;                   /* between tab words */
-  --j-tab-pad:12px;                   /* word to hairline */
-  --j-study-ease:cubic-bezier(.2,.7,.2,1);
-  --j-t-field:180ms;                  /* field line and tab word colour */
-  --j-t-tab:250ms;                    /* the tab line sliding */
-  /* a rail of options: awaiting his yes (library/juku-style.md, *Not covered by his approval*) */
-  --j-option-w:318px;                 /* an option's widest: the 390px board less its left gutter, one gap and a 44px peek (the rail bleeds to the right edge), kept on a wider window */
-  --j-option-pad:18px;                /* an option's inside, top and bottom (the hero total row's 18px, the rail's own) */
-  --j-option-tick:14px;               /* the chosen option's tick (the kit's 14px icon, the rail's own) */
+  --j-ease:cubic-bezier(.22,1,.36,1); --j-slow:500ms; --j-quick:250ms;
 }
-
-/* light — porcelain, from the shared sheet, verbatim */
-html[data-theme="light"]{
+:root[data-theme="light"]{
   color-scheme:light;
-  --j-ground:#eceef1; --j-panel:#ffffff; --j-panel-2:#e6eaf0;
-  --j-line:rgba(13,19,32,.20); --j-line-soft:rgba(13,19,32,.10); --j-line-strong:rgba(13,19,32,.34);
-  --j-gold:#8A5A00; --j-gold-dim:rgba(194,94,0,.14);
-  --j-green:#0A7440; --j-turq:#00796B; --j-red:#C02914;
-  --j-ink:#0A1018; --j-mute:#2E3946; --j-mute-2:#3F4A58; --j-ghost:#4F5A67;
-  --j-wash:radial-gradient(1100px 520px at 8% -10%, rgba(196,162,101,.12), transparent 62%);
+  --j-ground:#F3F4FA; --j-ink:#0B1230; --j-ink-2:#3D4563; --j-ink-3:#565E7C;
+  --j-surface:#FFF; --j-hair:rgba(20,34,84,.09); --j-track:#DDE2F2; --j-line-field:#7C839C;
+  --j-sheen:linear-gradient(165deg,#FFF,rgba(255,255,255,0) 60%);
+  --j-lift:0 14px 24px -16px rgba(20,34,84,.3); --j-lift-sheet:0 -30px 60px -20px rgba(20,34,84,.3);
+  --j-turq:#087A6E; --j-gold:#8A5A00; --j-red:#C02440; --j-btn:#0B1230; --j-btn-ink:#FFF;
+  --j-kind-1:#2F6BEB; --j-kind-2:#0FA573; --j-kind-3:#F2A20C; --j-kind-4:#74B824; --j-kind-5:#E9579F; --j-kind-6:#31A6DE; --j-kind-7:#7C50E4;
 }
-/* midnight — from the shared sheet, verbatim */
-html[data-theme="midnight"]{
-  --j-ground:#0B0F14; --j-panel:#111922; --j-panel-2:#16202B;
-  --j-line:#22323F; --j-line-soft:#182430; --j-line-strong:#2E4252;
-  --j-gold:#E8A33D; --j-gold-dim:rgba(232,163,61,.14);
-  --j-green:#5FD3C4; --j-turq:#5FD3C4; --j-red:#E36A5C;
-  --j-ink:#E9F0F5; --j-mute:#93A5B4; --j-mute-2:#7D90A4; --j-ghost:#566B7E;
-  --j-wash:
-    radial-gradient(1200px 560px at 8% -10%, rgba(232,163,61,.09), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(95,211,196,.055), transparent 58%),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(0deg, rgba(255,255,255,.010) 0 1px, transparent 1px 3px);
-}
+/* a person's own text size, set in Settings */
+:root[data-text="large"]{--j-t-title:28px;--j-t-section:21px;--j-t-name:19px;--j-t-body:17px;--j-t-note:16px;--j-t-label:14px}
+:root[data-text="largest"]{--j-t-title:32px;--j-t-section:24px;--j-t-name:22px;--j-t-body:20px;--j-t-note:18px;--j-t-label:16px}
 
-/* ─── 2. PAGE AND SCREEN ────────────────────────────────────────────────── */
-html{-webkit-text-size-adjust:100%;color-scheme:dark}
-.j-page,.j-page *{box-sizing:border-box}
-.j-page{margin:0;padding:0;background:var(--j-ground);color:var(--j-ink);font-family:var(--j-body);
-  font-size:var(--j-fs-body);line-height:var(--j-lh-body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-/* page wash [body::before]. In the source boards the screen's own ground covers it. */
-.j-page::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--j-wash)}
-/* controls take the page's type, not the browser's. Inside :where() the rule weighs nothing, so each control's own
-   class below sets its size and spacing (.j-add 11.5px, .j-field and .j-tab 16px, .j-btn and .j-add .02em); outside it,
-   it outranked them all and every control drew 13.5px with no spacing (the exam of 13 Nov 2026). */
-:where(.j-page input,.j-page button,.j-page textarea,.j-page select){font-family:inherit;font-size:inherit;letter-spacing:inherit}
+/* 2. BASE ───────────────────────────────────────────────────────────── */
+:where(.j-page),:where(.j-page) :where(*){box-sizing:border-box;min-width:0}
+.j-page{margin:0;background:var(--j-ground);color:var(--j-ink);font:400 var(--j-t-body)/1.45 var(--j-sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+:where(.j-page) :where(h1,h2,h3,p,ul,ol){margin:0;padding:0;list-style:none}
+:where(.j-page) :where(button,input,select,textarea){font:inherit;color:inherit;letter-spacing:inherit}
+:where(.j-page) :where(button){background:none;border:0;padding:0;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:where(.j-page) :focus-visible{outline:2px solid var(--j-turq);outline-offset:3px;border-radius:10px}
+.j-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* the screen [.r6.pf] — boards are 390 × 844; a build fills the window with .is-fill (generalised) */
-.j-screen{width:390px;height:844px;position:relative;overflow:hidden;background:var(--j-ground);color:var(--j-ink);
-  font-family:var(--j-body);font-size:var(--j-fs-body);line-height:var(--j-lh-body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-/* the screen filling the window (his word, 14 November 2026: "Fill the screen to the window", #424), capped at the
-   board's width and centred on anything wider. No new value: 390px is the board's own. 100vh first for a browser without dvh. */
-.j-screen.is-fill{width:100%;max-width:390px;height:100vh;height:100dvh;margin:0 auto}
-.j-screen button:focus-visible,.j-screen input:focus-visible{outline:1px solid var(--j-gold);outline-offset:2px}
-/* the press — a damped mechanical switch, not a spring */
-.j-screen button:not(:disabled):active{transform:translateY(1px);transition-duration:var(--j-t-press)}
-
-/* colour by meaning [.r6 .turq/.gold/.green/.red] — scoped like the source so it
-   beats a part's own colour (e.g. a turquoise subline) */
-.j-screen .j-gold{color:var(--j-gold)}
-.j-screen .j-turq{color:var(--j-turq)}
-.j-screen .j-green{color:var(--j-green)}
-.j-screen .j-red{color:var(--j-red)}
-
-/* ─── 3. TOP BAR ────────────────────────────────────────────────────────── */
-/* [.pf-chrome] stays put over every level; fades into the ground at its foot */
-.j-bar{position:absolute;left:0;right:0;top:0;z-index:20;height:var(--j-bar-h);box-sizing:border-box;
-  padding:var(--j-bar-pad-top) var(--j-gutter) 0;display:flex;align-items:center;gap:var(--j-bar-gap);background:var(--j-bar-fade)}
-/* back [.pf-back] — gold text naming the level it returns to; replaces the brand when deep */
-.j-back{display:inline-flex;align-items:center;gap:4px;min-height:var(--j-target);padding:0 10px 0 0;background:none;border:0;
-  color:var(--j-gold);font:inherit;font-size:var(--j-fs-body);font-weight:var(--j-fw-medium);cursor:pointer}
-.j-back svg{width:18px;height:18px}            /* path "M15 6l-6 6 6 6", stroke 2, round caps and joins */
-/* product name at the top level only [.brand] */
-.j-brand{text-transform:uppercase;letter-spacing:var(--j-ls-brand);font-size:var(--j-fs-crumb);font-weight:var(--j-fw-title);color:var(--j-mute-2)}
-/* the bar's hairline, filling the space between [.rule] */
-.j-bar-rule{flex:1;height:var(--j-hair);background:var(--j-line-soft)}
-/* square icon control — the (i) [.mutebtn] */
-.j-icon-btn{background:none;border:1px solid var(--j-line);border-radius:var(--j-r-control);color:var(--j-mute-2);cursor:pointer;padding:7px 8px;
-  display:inline-flex;align-items:center;justify-content:center;min-height:var(--j-target);min-width:var(--j-target);
-  transition:color var(--j-t-fast) var(--j-ease),border-color var(--j-t-fast) var(--j-ease)}
-.j-icon-btn svg{width:14px;height:14px;display:block}
-.j-bar .j-icon-btn svg{width:17px;height:17px}  /* [.pf-chrome .mutebtn svg] — Main only; the still keeps 14px (see note) */
-.j-icon-btn:hover{color:var(--j-ink);border-color:var(--j-line-strong)}
-.j-icon-btn.is-on{color:var(--j-mute);border-color:var(--j-line)}
-
-/* ─── 4. CONTROLS ───────────────────────────────────────────────────────── */
-/* bordered control / choice [.tbtn] and its selected state [.tbtn.on] */
-.j-btn{background:none;border:1px solid var(--j-line);border-radius:var(--j-r-control);color:var(--j-mute);padding:8px var(--j-gutter);cursor:pointer;
-  font-size:var(--j-fs-body);font-weight:var(--j-fw-medium);letter-spacing:var(--j-ls-ctl);white-space:nowrap;
-  min-height:var(--j-target);display:inline-flex;align-items:center;
-  transition:color var(--j-t-fast) var(--j-ease),border-color var(--j-t-fast) var(--j-ease)}
-.j-btn:hover{color:var(--j-ink);border-color:var(--j-line-strong)}
-.j-btn.is-on{color:var(--j-gold);border-color:var(--j-gold-edge)}  /* Button B, his pick of 12 Nov 2026: outline only, 13.5px, no fill resting or selected */
-/* Done [.tbtn.pf-done] — green text and green edge, at the size he approved on the formula screen
-   (11.5px, 8px by 11px), not Button B's: his word of 14 Nov 2026, "Done A" (#423) */
-.j-done{gap:6px;color:var(--j-green);border-color:var(--j-green-edge);font-size:var(--j-fs-ctl);padding:8px 11px}
-.j-done svg{width:14px;height:14px}           /* path "M5 12.5l4.5 4.5L19 7.5", stroke 2.6 */
-/* a typed line — Field B, his pick of 12 Nov 2026: no box, a faint line under it that turns gold while it has focus */
-.j-field{width:100%;background:none;border:0;border-bottom:1px solid var(--j-line);border-radius:0;padding:0;min-height:var(--j-field-h);
-  font:inherit;font-size:var(--j-fs-name);color:var(--j-ink);caret-color:var(--j-gold);outline:none;
-  transition:border-color var(--j-t-field) var(--j-study-ease)}
-.j-field::placeholder{color:var(--j-ghost)}
-.j-field:focus{border-bottom-color:var(--j-gold-edge)}   /* the study's :focus: gold from the moment it has focus */
-.j-screen .j-field:focus-visible,.j-field:focus-visible{outline:none}   /* the underline is its focus mark, as in the study (beats .j-screen input:focus-visible) */
-/* a row of choices — Choice E, his pick of 12 Nov 2026: tabs; the chosen word in ink, the rest ghosted, a gold line
-   slides under the chosen word along a hairline. Script sets --j-tab-x and --j-tab-w on .j-tabs from the chosen tab. */
-.j-tabs{position:relative;display:flex;gap:var(--j-tab-gap);border-bottom:1px solid var(--j-line-soft)}
-.j-tab{background:none;border:0;padding:0 0 var(--j-tab-pad);min-height:var(--j-target);cursor:pointer;
-  font:inherit;font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);color:var(--j-ghost);transition:color var(--j-t-field) var(--j-study-ease)}
-.j-tab.is-on{color:var(--j-ink)}
-.j-tabs::after{content:"";position:absolute;bottom:-1px;left:var(--j-tab-x,0);width:var(--j-tab-w,0);height:1px;background:var(--j-gold);
-  transition:left var(--j-t-tab) var(--j-study-ease),width var(--j-t-tab) var(--j-study-ease)}
-/* full-width choice at the foot of an opened level [.tbtn.pf-pick] */
-.j-pick{justify-content:center;width:100%;min-height:var(--j-step-h);font-size:var(--j-fs-body)}
-/* add — gold text with a plus, never a filled button [.pf-add] */
-.j-add{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-target);padding:0;background:none;border:0;color:var(--j-gold);
-  font:inherit;font-size:var(--j-fs-ctl);font-weight:var(--j-fw-medium);letter-spacing:var(--j-ls-ctl);cursor:pointer}
-.j-add svg{width:14px;height:14px}            /* path "M12 5v14M5 12h14", stroke 2 */
-.j-add-row{padding-left:var(--j-indent)}      /* INLINE wrapper: lines the add up with the names */
-/* a rail of options — a small set of choices, each a title, a figure and a one-line effect, spaced on one line the
-   thumb swipes sideways; it settles on an option, the next option's edge (44px) showing so a first-time reader knows
-   there is more. Native radios inside labels, so keyboard (Tab in, arrows choose) and screen reader come with them;
-   the group is named by its band (role="radiogroup" aria-labelledby). It bleeds through the level's gutters to the
-   screen's edges, so only the rail scrolls sideways, never the page. On a wider window each option keeps its phone
-   width (--j-option-w) and the set sits on one line. Awaiting his yes (library/juku-style.md). */
-.j-rail{display:flex;gap:var(--j-gutter);margin:0 calc(-1 * var(--j-gutter));padding:var(--j-step-pad) var(--j-gutter);
-  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--j-gutter);
-  scroll-behavior:smooth;scrollbar-width:none}
-.j-rail::-webkit-scrollbar{display:none}
-.j-option{position:relative;flex:0 0 min(calc(100% - var(--j-target)),var(--j-option-w));scroll-snap-align:start;
-  display:flex;flex-direction:column;gap:var(--j-gap);padding:var(--j-option-pad) var(--j-gutter);
-  background:none;border:1px solid var(--j-line);border-radius:var(--j-r-control);cursor:pointer;-webkit-tap-highlight-color:transparent;
-  transition:border-color var(--j-t-fast) var(--j-ease)}
-.j-option>input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}   /* the radio itself: unseen, still focused and read */
-.j-option-name{display:block;padding-right:calc(var(--j-option-tick) + var(--j-gap));font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);line-height:var(--j-lh-name);
-  color:var(--j-mute);transition:color var(--j-t-fast) var(--j-ease)}
-.j-option-fig{display:block;font-size:var(--j-fs-big);font-weight:var(--j-fw-medium);line-height:var(--j-lh-tight);white-space:nowrap}  /* colour by meaning; a unit in .j-fig-unit */
-.j-option-line{display:block;font-size:var(--j-fs-lead);line-height:var(--j-lh-lead);color:var(--j-mute-2)}   /* the effect, one line */
-.j-option:hover{border-color:var(--j-line-strong)}
-/* the chosen option: gold edge, gold title and the kit's tick (Done's path), so colour is never the only sign */
-.j-option:has(>input:checked){border-color:var(--j-gold-edge)}
-.j-option:has(>input:checked) .j-option-name{color:var(--j-gold)}
-.j-option:has(>input:checked)::after{content:"";position:absolute;top:var(--j-option-pad);right:var(--j-gutter);width:var(--j-option-tick);
-  height:calc(var(--j-fs-name) * var(--j-lh-name));background:var(--j-gold);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/var(--j-option-tick) no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/var(--j-option-tick) no-repeat}
-.j-option:has(>input:focus-visible){outline:1px solid var(--j-gold);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.j-rail{scroll-behavior:auto}.j-option,.j-option-name{transition:none}}
-
-/* (i) explainer sheet under the bar [.pf-info] — the only filled, shadowed surface */
-.j-info{position:absolute;left:0;right:0;top:var(--j-bar-h);z-index:19;padding:14px var(--j-gutter) 16px;display:flex;flex-direction:column;gap:8px;
-  font-size:var(--j-fs-lead);line-height:var(--j-lh-lead);color:var(--j-mute);background:var(--j-panel-2);
-  border-bottom:1px solid var(--j-line);box-shadow:var(--j-shadow-sheet)}
-
-/* ─── 5. LEVELS AND THE DRILL-IN ────────────────────────────────────────── */
-.j-stage{position:absolute;inset:0;overflow:hidden}                 /* [.pf-stage] */
-.j-level{position:absolute;inset:0;box-sizing:border-box;padding:var(--j-level-top) var(--j-gutter) var(--j-level-bottom);
-  display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;transform-origin:50% 22%;
-  transition:transform var(--j-t-slow) var(--j-ease),opacity var(--j-t-slow) var(--j-ease),filter var(--j-t-slow) var(--j-ease),visibility 0s linear var(--j-t-slow)}
+/* 3. THE SCREEN AND ITS LAYERS ──────────────────────────────────────── */
+.j-screen{position:relative;height:100dvh;overflow:hidden;isolation:isolate;background:var(--j-ground)}
+.j-level{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px max(var(--j-gutter),env(safe-area-inset-right)) calc(var(--j-nav) + 38px) max(var(--j-gutter),env(safe-area-inset-left));background:var(--j-ground);transition:filter var(--j-slow) var(--j-ease),scale var(--j-slow) var(--j-ease),opacity var(--j-slow) var(--j-ease),visibility 0s}
 .j-level::-webkit-scrollbar{display:none}
-/* any level below the top one carries a veil of the ground so it reads over the blur */
-.j-level.is-deep{background:var(--j-veil)}
-.j-level.is-on{z-index:3;visibility:visible;transition-delay:0s}
-.j-level.is-behind-1{z-index:2;visibility:visible;transition-delay:0s;opacity:.36;filter:blur(7px) saturate(.85);transform:scale(.92) translateY(-16px);pointer-events:none}
-/* the source code gives EVERY level two or more behind this state; the builder's
-   note says levels deeper than two are removed (use .is-off for those) */
-.j-level.is-behind-2{z-index:1;visibility:visible;transition-delay:0s;opacity:.18;filter:blur(12px) saturate(.7);transform:scale(.85) translateY(-30px);pointer-events:none}
-/* not on the path; also how a level leaves on Back: grows, blurs a little, fades */
-.j-level.is-off{z-index:4;visibility:hidden;opacity:0;filter:blur(3px);transform:scale(1.06);pointer-events:none}
-/* rows of the arriving level rise in — forward only (.is-forward on .j-screen);
-   set style="--i:n" on each, 0 for the head */
-.j-screen.is-forward .j-level.is-on .j-in{animation:j-rise var(--j-rise) var(--j-ease) both;animation-delay:calc(var(--i,0) * var(--j-rise-step))}
-@keyframes j-rise{from{opacity:0;transform:translateY(var(--j-rise-y))}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){
-  .j-level{transition:none!important}
-  .j-in{animation:none!important}
-  .j-page *,.j-screen *{transition:none!important;animation:none!important}  /* the shared sheet's global rule */
+.j-level.is-behind{filter:blur(14px);scale:.96;opacity:.45}      /* the page you came from; also set inert */
+.j-level.is-off{opacity:0;scale:.96;visibility:hidden;transition-delay:0s,0s,0s,var(--j-slow)}
+.j-level.is-over{background:transparent}                         /* a level that opens over a blurred one */
+
+.j-head{display:flex;align-items:center;gap:12px;min-height:50px}
+.j-head>div{flex:1}
+.j-title{font-size:var(--j-t-title);font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.j-note{font-size:var(--j-t-note);line-height:1.35;color:var(--j-ink-3)}
+.j-title+.j-note{margin-top:var(--j-near)}
+.j-back{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-turq)}
+
+/* 4. THE PICTURE: one a screen, with the answer inside ──────────────── */
+.j-picture{position:relative;display:grid;place-items:center;min-height:300px;margin-top:12px;touch-action:pan-y}
+.j-picture>svg{grid-area:1/1;width:100%;max-width:440px;overflow:visible}
+.j-glow{filter:blur(13px);opacity:.42}                           /* the same shape, drawn once more behind */
+.j-answer{grid-area:1/1;display:grid;justify-items:center;text-align:center;pointer-events:none;max-width:150px;font-size:var(--j-t-label);line-height:1.3;color:var(--j-ink-3)}
+.j-answer b{font-size:var(--j-t-figure);font-weight:400;letter-spacing:-.03em;line-height:1.15;color:var(--j-ink)}
+.j-key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px var(--j-gutter);font-size:var(--j-t-note);color:var(--j-ink-2)}
+.j-key>*{display:flex;align-items:center;gap:7px}
+.j-key i{width:8px;height:8px;border-radius:50%;background:var(--a)}
+.j-stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:12px}
+.j-stat{display:grid;justify-items:center;align-content:center;min-height:58px;text-align:center;font-size:var(--j-t-note);line-height:1.3;color:var(--j-ink-3)}
+.j-stat b{font-size:var(--j-t-section);font-weight:600;letter-spacing:-.02em;color:var(--j-ink)}
+.j-stat[aria-pressed="true"]{color:var(--j-turq)}
+
+/* 5. SECTIONS, CARDS, ROWS ──────────────────────────────────────────── */
+.j-section{margin-top:var(--j-between)}
+.j-section-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.j-section-head>:first-child{flex:1;font-size:var(--j-t-section);font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.j-card{border-radius:var(--j-r-card);padding:6px 14px;background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair)}
+.j-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:var(--j-gap);align-items:center;width:100%;min-height:var(--j-row);padding:8px 0}
+.j-row.is-plain{grid-template-columns:minmax(0,1fr) auto}
+.j-tile{width:42px;height:42px;border-radius:var(--j-r-tile);display:grid;place-items:center;background:color-mix(in srgb,var(--a,var(--j-ink-3)) 19%,transparent);color:var(--a,var(--j-ink))}
+.j-tile svg{width:20px;height:20px}
+:root[data-theme="light"] .j-tile{color:color-mix(in srgb,var(--a,var(--j-ink)) 62%,#0B1230)}
+.j-name{display:block;font-size:var(--j-t-name);font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.j-row .j-note{display:block}
+.j-value{font-size:var(--j-t-name);font-weight:500;text-align:end;white-space:nowrap}
+.j-value small{display:block;font-size:var(--j-t-note);font-weight:400;color:var(--j-ink-3)}
+.j-bar{display:block;height:9px;border-radius:5px;background:var(--j-track);overflow:hidden}
+.j-bar i{display:block;height:100%;border-radius:5px;background:var(--a,var(--j-turq))}
+
+/* 6. THINGS YOU TAP ─────────────────────────────────────────────────── */
+.j-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;padding:0 20px;border-radius:var(--j-r-btn);background:var(--j-btn);color:var(--j-btn-ink);font-size:var(--j-t-name);font-weight:600;transition:scale var(--j-quick) var(--j-ease)}
+.j-act{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--j-tap);min-width:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-turq);white-space:nowrap}
+.j-act.is-stop{color:var(--j-red)}
+.j-btn:active,.j-go:active i,.j-choice:active{scale:.96}
+.j-gos{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:12px 6px}
+.j-go{display:grid;justify-items:center;align-content:start;gap:6px;text-align:center;font-size:var(--j-t-label);font-weight:500;line-height:1.3}
+.j-go i{width:44px;height:44px;border-radius:var(--j-r-icon);display:grid;place-items:center;background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair),var(--j-lift);transition:scale var(--j-quick) var(--j-ease)}
+.j-go svg{width:21px;height:21px}
+.j-choices{display:flex;flex-wrap:wrap;gap:8px}
+.j-choice{min-height:var(--j-tap);padding:0 15px;border-radius:var(--j-r-tile);background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair);font-size:var(--j-t-body);font-weight:500;color:var(--j-ink-2);transition:scale var(--j-quick) var(--j-ease)}
+.j-choice:is([aria-pressed="true"],[aria-checked="true"]){color:var(--j-ink);box-shadow:inset 0 0 0 1.5px var(--j-turq)}
+.j-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:0 4px;border-radius:var(--j-r-icon);background:var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair)}
+.j-seg button{min-height:var(--j-tap);padding:4px 0;border-radius:var(--j-r-icon);text-align:center;font-size:var(--j-t-body);font-weight:500;color:var(--j-ink-3)}
+.j-seg :is([aria-pressed="true"],[aria-selected="true"]){color:var(--j-ink);background:linear-gradient(var(--j-hair),var(--j-hair)) content-box}
+.j-field{width:100%;min-height:50px;padding:0 14px;border:0;border-radius:var(--j-r-tile);background:var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-line-field);font-size:var(--j-t-name)}
+.j-field::placeholder{color:var(--j-ink-3);opacity:1}
+.j-field:focus{outline:none;box-shadow:inset 0 0 0 2px var(--j-turq)}
+.j-label{display:block;margin-bottom:6px;font-size:var(--j-t-note);font-weight:500;color:var(--j-ink-2)}
+
+/* 7. GETTING AROUND, AND WHAT RISES ─────────────────────────────────── */
+.j-nav{position:absolute;z-index:3;inset:auto 0 0;height:calc(var(--j-nav) + env(safe-area-inset-bottom));padding:0 8px calc(10px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;background:color-mix(in srgb,var(--j-ground) 86%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 -1px 0 var(--j-hair)}
+.j-nav>*{display:grid;justify-items:center;align-content:center;gap:4px;min-height:58px;font-size:var(--j-t-label);font-weight:500;color:var(--j-ink-3)}
+.j-nav svg{width:23px;height:23px}
+.j-nav [aria-current]{color:var(--j-ink)}
+.j-nav [aria-current] svg{color:var(--j-turq)}
+.j-scrim{position:absolute;z-index:4;inset:0}
+.j-sheet{position:absolute;z-index:5;inset:auto 0 0;max-height:88%;overflow-y:auto;padding:26px 20px calc(34px + env(safe-area-inset-bottom));border-radius:var(--j-r-sheet) var(--j-r-sheet) 0 0;background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 1px 0 var(--j-hair),var(--j-lift-sheet);animation:j-rise var(--j-slow) var(--j-ease)}
+@keyframes j-rise{from{translate:0 100%}}
+.j-empty{display:grid;justify-items:center;align-content:center;gap:8px;min-height:240px;padding:40px;text-align:center;font-size:var(--j-t-body);color:var(--j-ink-3)}
+.j-empty b{font-size:var(--j-t-section);font-weight:600;color:var(--j-ink)}
+.is-turq{color:var(--j-turq)}.is-gold{color:var(--j-gold)}.is-red{color:var(--j-red)}
+
+/* 8. A WIDER WINDOW: the picture stays in sight beside its detail ───── */
+@media(min-width:900px){
+  .j-level{padding:28px 34px 40px 126px}
+  .j-nav{inset:0 auto 0 0;width:92px;height:auto;padding:0;grid-auto-flow:row;grid-auto-rows:min-content;align-content:center;gap:14px;box-shadow:1px 0 0 var(--j-hair)}
+  .j-columns{display:grid;grid-template-columns:minmax(380px,1fr) minmax(320px,.95fr);gap:clamp(28px,5vw,70px);max-width:1240px}
+  .j-columns>:last-child>.j-section:first-child{margin-top:14px}
+  .j-sheet{inset:auto 24px 24px auto;width:400px;border-radius:26px}
 }
 
-/* ─── 6. LEVEL HEAD ─────────────────────────────────────────────────────── */
-.j-head{display:flex;flex-direction:column;gap:var(--j-head-gap);margin-bottom:var(--j-head-after)}   /* [.pf-head] */
-.j-crumb{font-size:var(--j-fs-crumb);letter-spacing:var(--j-ls-crumb);text-transform:uppercase;color:var(--j-mute-2)} /* "THE FORMULA · MINUTES" */
-.j-title{font-family:var(--j-display);font-weight:var(--j-fw-title);letter-spacing:var(--j-ls-title);font-size:var(--j-fs-title);margin:0;line-height:var(--j-lh-tight);color:var(--j-ink)} /* sentence case */
-.j-lead{font-size:var(--j-fs-lead);color:var(--j-mute);line-height:var(--j-lh-lead);margin:0}  /* the level's equation in words */
-
-/* ─── 7. THE EQUATION (rows) ────────────────────────────────────────────── */
-.j-eqn{display:flex;flex-direction:column}
-.j-foot{margin-top:auto}    /* [.pf-bottom] the equation sits at the foot, in thumb reach */
-/* part row [.pf-row] — on the ground, no box */
-.j-row{display:flex;align-items:center;gap:var(--j-gap);width:100%;min-height:var(--j-row-h);padding:var(--j-row-pad) 0;box-sizing:border-box;
-  background:none;border:0;border-radius:var(--j-r-control);color:inherit;font:inherit;text-align:left}
-button.j-row{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background var(--j-t-fast) var(--j-ease)}
-button.j-row:active{background:var(--j-line-soft)}
-/* step row — a level's own list [.pf-step] */
-.j-step{min-height:var(--j-step-h);padding:var(--j-step-pad) 0}
-.j-step .j-name{font-size:var(--j-fs-body)}
-.j-step .j-val{font-size:var(--j-fs-name)}
-/* band row holding a section heading [INLINE min-height:40px; padding-bottom:0] */
-.j-band-row{min-height:var(--j-band-h);padding-bottom:0}
-.j-band{font-size:var(--j-fs-band);font-weight:var(--j-fw-medium);letter-spacing:var(--j-ls-band);text-transform:uppercase;color:var(--j-mute-2)} /* [.pf-band] */
-
-/* operator column: × + ≥ =, or empty on a first row to keep the column [.pf-op] */
-.j-op{flex:0 0 var(--j-op-w);text-align:center;font-size:var(--j-fs-fig);font-weight:var(--j-fw-figure);line-height:var(--j-lh-tight);color:var(--j-mute-2)}
-/* rule number — the order rules run in [.pf-n]; leave an empty one to keep alignment */
-.j-n{flex:0 0 var(--j-n-w);align-self:flex-start;padding-top:4px;font-size:var(--j-fs-band);font-weight:var(--j-fw-medium);letter-spacing:var(--j-ls-band);color:var(--j-mute-2)}
-/* label block [.pf-t] */
-.j-label{flex:1;min-width:0;display:block}
-.j-name{display:block;font-size:var(--j-fs-name);font-weight:var(--j-fw-medium);line-height:var(--j-lh-name);color:var(--j-ink)}   /* [.pf-t b] */
-.j-name-aside{font-style:normal;color:var(--j-mute-2);font-weight:var(--j-fw-medium)}   /* "· Outer" [.pf-t b em] */
-.j-sub{display:block;font-size:var(--j-fs-sub);color:var(--j-mute-2);margin-top:3px}  /* subline [.pf-t span]; add .j-turq when it is a measurement */
-.j-sub-measure{display:inline;margin:0;color:var(--j-turq)}                           /* INLINE: "924 mm" inside a subline */
-.j-sub-strong{display:inline;font-size:var(--j-fs-sub);font-weight:var(--j-fw-medium);line-height:var(--j-lh-name);color:var(--j-ink)} /* INLINE <b>: "+20 %" inside a subline (500 via .pf-t b) */
-/* figure at the right of a row [.pf-v]; colour it by meaning, or leave ink */
-.j-val{flex:0 0 auto;display:block;font-size:var(--j-fs-fig);font-weight:var(--j-fw-figure);line-height:var(--j-lh-fig);white-space:nowrap;text-align:right}
-.j-val-unit{font-size:var(--j-fs-lead);margin-left:3px}                               /* "min" beside [.pf-v small]; takes the figure's colour */
-.j-val-note{display:block;font-style:normal;font-size:var(--j-fs-sub);margin-top:2px} /* "min a metre" under [.pf-v i]; takes the figure's colour */
-.j-val-note.is-quiet{color:var(--j-mute-2)}                                           /* "an hour" under money [.pf-v i.m] */
-.j-chev{flex:0 0 var(--j-chev-w);color:var(--j-ghost);font-size:var(--j-fs-chev)}     /* › only on rows that open [.pf-chev] */
-
-/* ─── 8. TOTALS ─────────────────────────────────────────────────────────── */
-/* THE one hairline: above a total, nowhere else in the content [.pf-sum] */
-.j-sum{border-top:var(--j-hair) solid var(--j-line-soft)}
-.j-row.j-sum{align-items:baseline}                                     /* INLINE on every row total */
-.j-row.j-sum.is-hero{min-height:var(--j-hero-h);padding-top:var(--j-hero-pad-top)} /* INLINE: hero total on the formula level */
-.j-line.j-sum.is-hero{min-height:var(--j-hero-line-h)}                 /* INLINE: hero total on an opened level */
-.j-money{font-family:var(--j-serif);font-size:var(--j-fs-hero);line-height:var(--j-lh-tight);color:var(--j-gold);letter-spacing:var(--j-ls-hero)} /* hero money [.pf-money] */
-.j-big{font-size:var(--j-fs-big);font-weight:var(--j-fw-medium);line-height:var(--j-lh-tight)}  /* total [.pf-big]; add .j-gold or .j-turq */
-.j-big-unit{font-size:var(--j-fs-lead);margin-left:4px;font-weight:var(--j-fw-figure)}          /* INLINE: "min" after a total */
-.j-total-label{font-size:var(--j-fs-crumb);letter-spacing:var(--j-ls-sub);text-transform:uppercase;color:var(--j-mute)} /* "BEFORE VAT" [.pf-sub] */
-
-/* ─── 9. OPENED LEVEL (a single rule worked through) ────────────────────── */
-/* line [.pf-line]: operator · big figure · label pushed right */
-.j-line{display:flex;align-items:baseline;gap:var(--j-gap);min-height:var(--j-line-h);padding:var(--j-line-pad) 0;box-sizing:border-box}
-.j-line .j-op{align-self:center}
-.j-fig{font-size:var(--j-fs-big);font-weight:var(--j-fw-medium);line-height:var(--j-lh-tight);white-space:nowrap}  /* [.pf-line .pf-fig] */
-.j-fig-unit{font-size:var(--j-fs-lead);margin-left:4px;font-weight:var(--j-fw-figure)}  /* takes the figure's colour */
-.j-fig-unit.is-quiet{color:var(--j-mute)}                                               /* INLINE: "an hour" after money */
-.j-line-label{margin-left:auto;text-align:right;font-size:var(--j-fs-lead);color:var(--j-mute);line-height:var(--j-lh-label)} /* [.pf-lab] */
-/* confirmation line with a green tick [.pf-ok] */
-.j-ok{display:flex;align-items:center;gap:var(--j-gap);padding:4px 0 14px var(--j-indent);font-size:var(--j-fs-body);color:var(--j-ink)}
-.j-ok svg{width:16px;height:16px;stroke:var(--j-green)}  /* path "M5 12.5l4.5 4.5L19 7.5", stroke 2.6 */
+/* 9. LESS MOVEMENT, LESS GLASS ──────────────────────────────────────── */
+@media(prefers-reduced-motion:reduce){.j-page *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.j-nav{background:var(--j-ground);-webkit-backdrop-filter:none;backdrop-filter:none}}
