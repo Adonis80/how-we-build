@@ -4,7 +4,7 @@ Scope: every product's screens, either stack. Open when: a screen is designed, b
 
 **This is the default look of every product** (his words, 31 December 2026: *"Yes, make the ten rules the default for every product"*). He had asked of an approved screen, *"Workout what makes this image beautiful"*, then approved the first screen made that way and asked that what makes the screens beautiful be stated *"clearly now so that we can agree to update the ecosystem defaults"*. The ten rules below are the words he agreed. `library/hypersolid.md` owns how a screen gets made; this page and `library/juku-style.css` are how it looks.
 
-It replaces the look of 4 and 5 November 2026 (words straight on the ground with no cards, gold for money and actions, spaced capitals, square corners, a serif figure) and the control picks of 12 November 2026. A screen already live in that look keeps it, and every feature it has, until it is restyled and he has approved it on the preview.
+It replaces the look of 4 and 5 November 2026 (words straight on the ground with no cards, gold for money and actions, spaced capitals, square corners, a serif figure) and the control picks of 12 November 2026. Every screen moves to this look, and no feature is lost on the way (`DEFAULTS.md`, *When a default changes*). A live screen changes once he has approved the new one on the preview.
 
 ## (a) The ten rules
 
@@ -62,7 +62,7 @@ Every value is in `library/juku-style.css`; a screen uses no size, gap or timing
 - Say late, needs you and done in words or an icon too; colour is never the only sign.
 - Keep every target at least 44px, and grey words at least 4.5 to 1 on what is behind them, in both looks.
 - Put a unit straight after its figure, smaller. Money is exact, and right-aligned in a list.
-- Name the place Back returns to, and keep what was typed and where they were.
+- Back and Home are icons with no words, their names spoken to a screen reader; keep what was typed and where they were.
 - Use real buttons and fields under every drawing, so a keyboard and a screen reader reach all of it. With reduced motion the screen just changes.
 - Give a wide window its own arrangement: the picture stays in sight beside its detail.
 - Keep an explanation someone may want behind an (i), never standing on the screen.
