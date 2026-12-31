@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Warns a session that is filling up. It never blocks: it runs after a tool call
-or on a message, only adds a note, and exits 0 whatever happens.
+"""Says the method at a start and after each shortening (method.md), says what to keep before one
+(compact.md), and warns a session that is filling up. It never blocks: it only adds a note, and
+exits 0 whatever happens.
 
 Limits and the off switch ("on": false) are in limits.json beside this file.
 A push to main reaches every session within about 15 minutes, new ones included.
@@ -65,8 +66,10 @@ def main():
     call = json.load(sys.stdin)
     if not limits.get("on") or call.get("agent_id"):
         return
-    if call["hook_event_name"] == "PreCompact":  # what is printed here tells the summary what to keep
-        with open(os.path.join(here, "compact.md"), encoding="utf-8") as f:
+    # Printed at a start or after a shortening, it is said to the session; before a shortening, to the summary.
+    words = {"SessionStart": "method.md", "PreCompact": "compact.md"}.get(call["hook_event_name"])
+    if words:
+        with open(os.path.join(here, words), encoding="utf-8") as f:
             print(f.read().strip())
         return
     turn = newest_turn(call["transcript_path"])

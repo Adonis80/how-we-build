@@ -6,7 +6,7 @@ d="$HOME/.cache/juku-size-hook"; mkdir -p "$d" 2>/dev/null
 from="${JUKU_SIZE_HOOK_URL:-https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook}"
 if [ -z "$(find "$d/fetched" -mmin -10 2>/dev/null)" ]; then
   touch "$d/fetched"
-  for f in hook.py limits.json trim.py compact.md; do
+  for f in hook.py limits.json trim.py compact.md method.md; do
     # A copy is swapped in only when it arrived whole; a failed one is written over next time.
     curl -fsSL -m 5 "$from/$f" -o "$d/$f.new" 2>/dev/null && mv -f "$d/$f.new" "$d/$f" &
   done
