@@ -23,7 +23,7 @@ Agreed with them: money is plain ink, never gold. Solid 3D icons are for choosin
 
 ## (b) The parts
 
-Every value is in `library/juku-style.css`; a screen uses no size, gap or timing that is not. Colours come in dark, the default, and light (`data-theme="light"`).
+Every value is in `library/juku-style.css`; a screen uses no size, gap or timing that is not. Colours come in dark, the default, and light (`data-theme="light"` or `data-look="light"`).
 
 | Part | What it looks like | Class |
 |---|---|---|
@@ -45,9 +45,9 @@ Every value is in `library/juku-style.css`; a screen uses no size, gap or timing
 | Switch between views | one bar, the chosen part lighter | `.j-seg` |
 | Typed box | 50px tall, 16px words, an edge you can see; turquoise while typing | `.j-field` `.j-label` |
 | Bar | 9px, the measured part in its colour | `.j-bar` |
-| Bottom bar | 84px, five at most; the open one's icon is turquoise; down the left side from 900px wide | `.j-nav` |
+| Bottom bar | one slim row of 60px, five at most; the open one's icon is turquoise; down the left side from 900px wide | `.j-nav` |
 | Sheet | rises over the page in 500ms `cubic-bezier(.22,1,.36,1)`, 30px corners | `.j-sheet` `.j-scrim` |
-| Page behind | blurred 14px, a little smaller, dimmed, and `inert` | `.j-level` |
+| Page behind | blurred 14px, shrunk to .86, dimmed to .3, and `inert`; the three `--j-void-` values | `.j-level` |
 | Nothing here yet | an 18px line and one quiet line, the way to start under it | `.j-empty` |
 
 **Colours for kinds.** Where a picture shows several kinds of thing, each takes one of the seven `--j-kind-` colours, the same one on every screen, and the picture has a key. They are never used without one. `--j-kind-3` sits close to gold, so take it last, and never where something in the same picture needs someone.
