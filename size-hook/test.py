@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""A few seconds' test of hook.py on made-up sizes. Runs after a push to main."""
+"""A few seconds' test of the kit: hook.py on made-up sizes, the trimmer, and install.py in an
+empty home, a person's own home, twice over, off and on. Run it before a push; main runs it after."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 here = os.path.dirname(os.path.abspath(__file__))
@@ -26,3 +29,63 @@ seen = {}
 assert "no limit" in hook.warning(limits, "claude-new-9", 10, seen)
 assert hook.warning(limits, "claude-new-9", 20, seen) is None
 print("size hook: ok")
+
+subprocess.run([sys.executable, "-I", os.path.join(here, "trim.py"), "--selftest"], check=True)
+
+spec = importlib.util.spec_from_file_location("install", os.path.join(here, "install.py"))
+kit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(kit)
+
+
+def local(name):
+    with open(os.path.join(here, name), "rb") as f:
+        return f.read()
+
+
+def settings(home, new=None):
+    path = os.path.join(home, ".claude/settings.json")
+    if new is not None:
+        kit.write(path, json.dumps(new).encode())
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+kit.fetch = local
+for name in kit.LIVE:  # the loader fetches the same list
+    assert name in local("run.sh").decode(), name
+with tempfile.TemporaryDirectory() as home:  # an empty machine, installed twice
+    for _ in range(2):
+        assert kit.install(home, True) == []
+        s = settings(home)
+        assert s["autoCompactWindow"] == 400000 and s["bashOutputMaxChars"] == 12000
+        assert [len(s["hooks"][e]) for e in ("PostToolUse", "UserPromptSubmit", "PreCompact")] == [2, 1, 1]
+        assert sorted(os.listdir(os.path.join(home, ".claude/agents"))) == ["maker.md", "scout.md", "walker.md"]
+    assert kit.install(home, False) == [] and settings(home) == {} and os.listdir(os.path.join(home, ".claude/agents")) == []
+with tempfile.TemporaryDirectory() as home:  # a person's own settings and helper stay theirs, on and off
+    mine = {"model": "opus", "autoCompactWindow": 900000, "hooks": {
+        "Stop": [{"hooks": [{"type": "command", "command": "say done"}]}],
+        "PreToolUse": [{"hooks": [{"type": "command", "command": "python3 .claude/size.py"}]}]}}
+    settings(home, mine)
+    own = os.path.join(home, ".claude/agents/scout.md")
+    kit.write(own, b"my scout")
+    kit.install(home, True)
+    s = settings(home)
+    assert s["model"] == "opus" and s["autoCompactWindow"] == 900000 and s["hooks"]["Stop"] and "PreToolUse" not in s["hooks"]
+    assert open(own).read() == "my scout"
+    kit.install(home, False)
+    assert settings(home) == {"model": "opus", "autoCompactWindow": 900000, "hooks": {"Stop": mine["hooks"]["Stop"]}}
+    assert open(own).read() == "my scout"
+with tempfile.TemporaryDirectory() as home:  # a helper that will not come is skipped, the rest go in
+    def broken(name):
+        if name == "agents/maker.md":
+            raise OSError("no network")
+        return local(name)
+    kit.fetch = broken
+    assert len(kit.install(home, True)) == 1 and settings(home)["autoCompactWindow"] == 400000
+    kit.write(os.path.join(home, ".claude/settings.json"), b"{ not json")  # an unreadable file is left as it is
+    try:
+        kit.install(home, True)
+        raise SystemExit("an unreadable settings file was replaced")
+    except ValueError:
+        assert open(os.path.join(home, ".claude/settings.json")).read() == "{ not json"
+print("install: ok")
