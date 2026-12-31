@@ -26,12 +26,12 @@ One CTO session on Hemz OS, 30 and 31 December 2026, measured from its own log. 
 
 The general helpers read up to 300,000 tokens each. None of it reached the lead, which saw only their short answers. About eight ran at once at the busiest time.
 
-**Did it batch before checking?** Yes, from the afternoon on. His messages were gathered into rounds, each built whole, opened once and published, with tests and walks after. The one piece done the old way, two walks and two rounds of fixes before he could see it, took about 70 minutes to reach him. A round of eight features done the new way took about 45 from brief to preview.
+**Did it batch before checking?** Yes, from the afternoon on. His messages were gathered into rounds, each built whole, opened once and published, with walks and long tests after, though several ran while he was still looking at the preview, earlier than his order asks. The one piece done the old way, two walks and two rounds of fixes before he could see it, took about 70 minutes to reach him. A round of eight features done the new way took about 45 from brief to preview.
 
 **What it cost, and the answer to each.**
 - It still held about 150,000 tokens after its first 14 steps, because it read past what its first job needed. The four pages in `HOW-WE-BUILD.md`, *Start*, are the answer.
 - Finished work was forgotten and built again, because nothing listed what existed. Keep one list of what is built, search it first, and change its line in the same push (Hemz OS's `BUILT.md` and its hook).
-- Checks left for last pile up. Run them as one batch, by helpers, as soon as the round is live, not at the end of the day.
+- Checks left for last pile up. Run them as one batch, by helpers, as soon as the screens are live.
 - A helper on the lead's model was used where `maker` or `scout` would have done. Choose by name first.
 - Two or three large outputs in a row shortened its memory three times in half an hour. Send output to a file and read the lines needed.
 
@@ -44,7 +44,7 @@ You are the <role> for <product>, taking over from <session>.
 Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and START.md on <branch>. Nothing else yet.
 His words today: "<exact words>"
 Goals, in order: 1. … 2. … 3. …
-Search what is already built before each. Batch his messages into rounds: build whole, open once, publish, tell him, start the next. Checks and walks after it is live.
+Search what is already built before each. Batch his messages into rounds: build whole, open once, publish the preview, tell him, start the next. He approves, it goes live, then checks and walks.
 Decide and tell him. His alone: spending, sign-in, customer data, anything that cannot be undone.
 ```
 
@@ -97,7 +97,7 @@ Answer in under 200 words: what works now, the files changed, the test result as
 ```markdown
 ---
 name: walker
-description: Uses a published page as a person would, in a real browser, by touch and by mouse, at the sizes and looks the lead names, and reports only what is wrong. Use after the page is published and he has been told, never before.
+description: Uses a built page as a person would, in a real browser, by touch and by mouse, at the sizes and looks the lead names, and reports only what is wrong. Use after he has approved the screens and they are live, never to hold back a preview.
 model: sonnet
 effort: medium
 omitClaudeMd: true
