@@ -2,7 +2,7 @@
 
 Scope: every session, in either stack. Open when: the Juku OS Project's session starts, deciding to stay or start fresh, before starting a session or leaving one, and when a session relays for him as an assistant.
 
-**Stay or start fresh** (his rulings, 10, 25 and 26 September 2026). The session decides this itself, at a boundary: a slice merged, a slice parked, a question settled. It carries on while the next item fits comfortably before the size hook's warning, and starts no fresh session after barely any work. What it does when the hook warns: `HOW-WE-BUILD.md`, *Context and handover*.
+**Stay or start fresh** (his rulings, 10, 25 and 26 September 2026). The session decides this itself, at a boundary: a slice merged, a slice parked, a question settled. It carries on while the work is one goal and the quality holds, and starts no fresh session after barely any work. A shortened memory is no reason to leave. When to start fresh instead: `library/long-sessions.md`, *Stay or hand over?* What it does when the hook warns: `HOW-WE-BUILD.md`, *Context and handover*.
 
 **Stop on degradation**: the repository disproves something the session asserted, the same failure repeats, the session cannot state the slice, next action and open findings without reconstructing them. Finish the operation in hand, write the handover and stop.
 

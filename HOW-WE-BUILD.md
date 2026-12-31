@@ -4,7 +4,13 @@ This is the operating rule, read from GitHub main. A draft, a previous prompt, a
 
 ## Start
 
-On either stack read this page whole, then the README index. In a product follow its row, beginning with its AGENTS.md and the shared carry list. Read mandatory material once per verified revision. Fetch a specialist page only for the question its index row names. A consultant uses its standing brief and selects no work.
+**Start small, so the room goes to building** (his order, 31 December 2026: *"The goal is to maximise the context window available for building whilst giving the session enough context to understand how to build to the highest quality."*). A new session reads four things, whole, and nothing else before its first piece of work:
+1. this page;
+2. the product's `AGENTS.md`;
+3. its one start page: the goal, his words, what is live, what is next, the addresses;
+4. the `START.md` or brief of the product it will touch, on that product's branch.
+
+Then it searches the product's list of what is already built (`BUILT.md`, where it has one), and builds. Every other page is opened only for the question its README row names, and anything long goes to a helper. A session has pushed its first work within ten minutes this way. A consultant uses its standing brief and selects no work.
 
 **Who decides.** Dhayan sets the problem, product truth, figures, prices and look. He reserves spending, personal sign-in or consent and irreversible decisions. One CTO owns the technical plan, implementation, verification, repair and delivery. Choose the smallest safe reversible action. A coordinator relays questions and decisions to and from the lead or a more capable model, never acting as lead. “You” includes the whole team. Do what standing authority permits without asking again.
 
@@ -26,15 +32,17 @@ Build selects one outcome for a real user. A screen, queue heading or shell comm
 
 ## The loop
 
-One lead and one building slice at a time in a repository, and four live sessions in all (library/session-changeover.md). No clock, polling or scheduled builder. Only the assistant's sweep wakes a session. With nothing ready, say so once and stop.
+**Batch, publish, repeat. Check last** (his words, 31 December 2026: *"be clear about how we build an iterate and go live before we do checks and reviews."*). His messages are gathered into one round. The round is built whole, opened once, published, and he is told the same minute. The next round is built while he looks. Tests, walks and reviews wait until the round is live and then run together, by helpers. Waiting for a check is the main thing that stops a build.
 
-1. Inspect current main, the running journey and the smallest seam. State acceptance, non-goals and failure cases. Before screen code follow HyperSolid, the product map and required picture approval.
-2. Check open PRs so nothing is built twice, branch from current main and open a draft.
-3. Implement the complete contract in one pass. Replace obsolete behaviour at its source. Keep one implementation per rule. Preserve locked prices, saved versions, tenant and role boundaries, consent and retention. Never invent a figure. An unrun result is unknown.
-4. Try the change yourself on a preview: the independent example, the failures and the journey on phone and desktop. Screenshots cannot prove behaviour.
-5. Show what changed, the preview, the journey to try and any decision owed. Inside the agreed kit and look guide, inform him without another approval. A new look, or what the product does, its prices and who gets in, waits for his picture or tap-through yes (library/hypersolid.md, *His look guide*).
+One lead and one builder session at a time in a repository, and four live sessions in all (library/session-changeover.md). Inside a session several helpers may build at once, each on its own branch or its own files. No clock, polling or scheduled builder. Only the assistant's sweep wakes a session. With nothing ready, say so once and stop.
+
+1. Search what is already built, then inspect current main, the running journey and the smallest seam. What exists is used, moved or changed, never made again. State acceptance, non-goals and failure cases. Before screen code follow HyperSolid, the product map and required picture approval.
+2. Check open PRs, branch from current main and open a draft.
+3. Gather everything he has asked for into one round and implement it whole, in one pass. Replace obsolete behaviour at its source. Keep one implementation per rule. Preserve locked prices, saved versions, tenant and role boundaries, consent and retention. Never invent a figure. An unrun result is unknown.
+4. Open it once, as a user would, to see that it works. Then publish: a preview where a screen or product waits for his yes, live where it does not. No suite, walk or review comes before this.
+5. Tell him the same minute: what changed, where to tap and any decision owed. Start the next round while he looks. Inside the agreed kit and look guide, inform him without another approval. A new look, or what the product does, its prices and who gets in, waits for his picture or tap-through yes (library/hypersolid.md, *His look guide*).
 6. Merge it yourself, squash. No review and no check comes first.
-7. **Release first, check after** (his order, 29 December 2026: *"Checks run after we go live, never before. That includes checks on prices, customer data and logins. They run on the live product and report problems, and we fix them as we find them. They never block a merge or a release."*). Main builds, goes live, and is smoke-tested on the live address, with the last good release put back if that fails. The full checks then run and report. What stays is what the product itself is made of: its own login, its customer access rules and undo for releases.
+7. **Release first, check after** (his order, 29 December 2026: *"Checks run after we go live, never before. That includes checks on prices, customer data and logins. They run on the live product and report problems, and we fix them as we find them. They never block a merge or a release."*). Main builds, goes live, and is smoke-tested on the live address, with the last good release put back if that fails. The full checks then run and report: the tests, the independent example, the failures, and the journey on phone and desktop by a helper in a real browser, since screenshots cannot prove behaviour. On a preview the same checks run once it is published. What they find is mended in one batch, with the next round. What stays is what the product itself is made of: its own login, its customer access rules and undo for releases.
 
 ## Recovery
 
@@ -62,12 +70,15 @@ Search and bound each result before loading it. Never dump a repository, history
 
 **The size hook** warns a session when its context is filling. It never blocks a call, and if it breaks, work carries on. The one copy is `size-hook/` here, installed by each cloud environment's setup script and used in every repository. Every model's limits are in `size-hook/limits.json`; `"on": false` there is the off switch. A change to it goes straight to main, with no review and no long test, and running sessions fetch it within ten minutes. At its warning write what is settled into the brief or pull request and carry on: the session then shortens its own memory and continues in the same chat. Hand over only if it passes its limit unshortened or its quality slips.
 
-**Make one session last** (his order, 30 December 2026: hours of work in one session, 400,000 tokens at most). A session's first message costs about 77,000; what fills the rest is what it reads. So the lead keeps the goal, the decisions and the joins, and helpers keep the raw material.
-- **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research, a browser walk. It answers in under 300 words, with file and line. A helper's reading never enters the lead's context.
+**Make one session last** (his orders, 30 and 31 December 2026: hours of work in one session, 400,000 tokens at most; *"This session was the first session that truly worked and built. Therefore, we must codify The method"*). What fills a session is what it reads, not what it builds. So the lead keeps the goal, the decisions and the joins, and helpers keep the raw material.
+- **The lead** (the CTO's seat) plans the round, writes the briefs, builds what carries prices, saved versions, sign-in and joins, puts the pieces together, publishes and talks to him.
+- **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research. It answers in under 300 words, with file and line. A helper's reading never enters the lead's context.
+- **Use the lightest helper that does it well, by name.** `scout` finds and reads, `web-fetch` reads the web, `maker` builds an ordinary piece, `walker` uses the published page. A named helper starts about six times lighter than a general one. A general helper on the lead's model is for a whole engine, a whole set of screens or hard research.
+- **Send independent pieces out together**, up to about eight at once. A helper gets the goal, its files, what was found already built and what done looks like, in under 6,000 characters. Two never write the same file.
+- **A new product, or a rebuild of one, goes to a builder session of its own**, one at a time, archived when its brief is met, the next one started as it ends.
 - **Measure before opening.** Check a file's or page's size first. Take the lines needed. Never open embedded pictures as text, or list more than 20 sessions.
-- **Write it down as it is settled.** The brief or pull request holds each decision, so nothing depends on memory.
-- **Every product carries the helpers and settings** that make this work: library/long-sessions.md.
-- **Pick the cheapest helper that does it well:** finding and reading, the mechanical seat; ordinary code, the implementation seat; prices, saved versions and joins stay with the lead. A helper gets the goal, its files and what done looks like. Two never write the same file.
+- **Write it down as it is settled.** The brief or pull request holds each decision and the built list holds each finished thing, so nothing depends on memory. A session's memory being shortened is then normal: it carries on in the same chat.
+- **Every product carries the helpers and settings** that make this work. They, the models used, the measured session and the words to start one: library/long-sessions.md.
 
 The PR carries goal, acceptance, what is done, what is left, evidence and preview. A checkpoint or brief gives facts and goals, never the method. See library/session-changeover.md.
 
