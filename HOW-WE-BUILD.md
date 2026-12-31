@@ -73,7 +73,7 @@ Search and bound each result before loading it. Never dump a repository, history
 
 What makes a session last, in order:
 1. **It carries on.** Size is never a reason to leave. A session ends when its subject changes, when its quality slips (the same mistake twice, or it cannot say what is next), or on his word. The CTO's session stays. A builder's session holds one product through many rounds and is archived when that product's brief is met.
-2. **Its memory shortens itself** at about 304,000 tokens and it goes on in the same chat. The size hook says so at 270,000: write what is settled into the brief or pull request, then carry on. Afterwards, open the start page or brief again first.
+2. **Its memory shortens itself** somewhere between about 304,000 and 367,000 tokens (the app sets the point for each session) and it goes on in the same chat. The size hook says so at 270,000: write what is settled into the brief or pull request, then carry on. Afterwards, open the start page or brief again first.
 3. **The right things are kept:** his latest words, the goal, each decision with its reason, the branches and addresses, what is done, what is owed. Each decision goes in the brief or pull request as it is made, and each finished thing in the built list, so nothing depends on memory.
 4. **Helpers do the reading.** What fills a session is what it reads, not what it builds. The lead keeps the goal, the decisions and the joins; helpers keep the raw material.
 5. **Long outputs are cut**, and the whole of each is kept in a file.
