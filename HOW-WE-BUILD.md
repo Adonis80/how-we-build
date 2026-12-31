@@ -4,11 +4,12 @@ This is the operating rule, read from GitHub main. A draft, a previous prompt, a
 
 ## Start
 
-**Start small, so the room goes to building** (his order, 31 December 2026: *"The goal is to maximise the context window available for building whilst giving the session enough context to understand how to build to the highest quality."*). A new session reads four things, whole, and nothing else before its first piece of work:
+**Start small, so the room goes to building** (his order, 31 December 2026: *"The goal is to maximise the context window available for building whilst giving the session enough context to understand how to build to the highest quality."*). A new session reads five things, whole, and nothing else before its first piece of work:
 1. this page;
-2. the product's `AGENTS.md`;
-3. its one start page: the goal, his words, what is live, what is next, the addresses;
-4. the `START.md` or brief of the product it will touch, on that product's branch.
+2. `DEFAULTS.md`: the twelve things every screen of every product does, and what to do when one changes;
+3. the product's `AGENTS.md`;
+4. its one start page: the goal, his words, what is live, what is next, the addresses;
+5. the `START.md` or brief of the product it will touch, on that product's branch.
 
 Then it searches the product's list of what is already built (`BUILT.md`, where it has one), and builds. Every other page is opened only for the question its README row names, and anything long goes to a helper. A session has pushed its first work within ten minutes this way. A consultant uses its standing brief and selects no work.
 
@@ -40,7 +41,7 @@ One lead and one builder session at a time in a repository, and four live sessio
 2. Check open PRs, branch from current main and open a draft.
 3. Gather everything he has asked for into one round and implement it whole, in one pass. Replace obsolete behaviour at its source. Keep one implementation per rule. Preserve locked prices, saved versions, tenant and role boundaries, consent and retention. Never invent a figure. An unrun result is unknown.
 4. Open it once, as a user would, to see that it works. Then publish: a preview where a screen or product waits for his yes, live where it does not. No suite, walk or review comes before this.
-5. Tell him the same minute: what changed, where to tap and any decision owed. Start the next round while he looks. Inside the agreed kit and look guide, inform him without another approval. A new look, or what the product does, its prices and who gets in, waits for his picture or tap-through yes (library/hypersolid.md, *His look guide*).
+5. Tell him the same minute: what changed, where to tap, the defaults card (`DEFAULTS.md`, *Every build ends with this*) and any decision owed. Start the next round while he looks. Inside the agreed kit and look guide, inform him without another approval. A new look, or what the product does, its prices and who gets in, waits for his picture or tap-through yes (library/hypersolid.md, *His look guide*).
 6. Merge it yourself, squash. No review and no check comes first.
 7. **Release first, check after** (his order, 29 December 2026: *"Checks run after we go live, never before. That includes checks on prices, customer data and logins. They run on the live product and report problems, and we fix them as we find them. They never block a merge or a release."*). Main builds, goes live, and is smoke-tested on the live address, with the last good release put back if that fails. The full checks then run and report: the tests, the independent example, the failures, and the journey on phone and desktop by a helper in a real browser, since screenshots cannot prove behaviour. None of this holds back a preview. What they find is mended in one batch, with the next round. What stays is what the product itself is made of: its own login, its customer access rules and undo for releases.
 

@@ -29,7 +29,7 @@ The general helpers read up to 300,000 tokens each. None of it reached the lead,
 **Did it batch before checking?** Yes, from the afternoon on. His messages were gathered into rounds, each built whole, opened once and published, with walks and long tests after, though several ran while he was still looking at the preview, earlier than his order asks. The one piece done the old way, two walks and two rounds of fixes before he could see it, took about 70 minutes to reach him. A round of eight features done the new way took about 45 from brief to preview.
 
 **What it cost, and the answer to each.**
-- It still held about 150,000 tokens after its first 14 steps, because it read past what its first job needed. The four pages in `HOW-WE-BUILD.md`, *Start*, are the answer.
+- It still held about 150,000 tokens after its first 14 steps, because it read past what its first job needed. The five pages in `HOW-WE-BUILD.md`, *Start*, are the answer.
 - Finished work was forgotten and built again, because nothing listed what existed. Keep one list of what is built, search it first, and change its line in the same push (Hemz OS's `BUILT.md` and its hook).
 - Checks left for last pile up. Run them as one batch, by helpers, as soon as the screens are live.
 - A helper on the lead's model was used where `maker` or `scout` would have done. Choose by name first.

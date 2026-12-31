@@ -54,10 +54,10 @@
 
 /* 3. THE SCREEN AND ITS LAYERS ──────────────────────────────────────── */
 .j-screen{position:relative;height:100dvh;overflow:hidden;isolation:isolate;background:var(--j-ground)}
-.j-level{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px max(var(--j-gutter),env(safe-area-inset-right)) calc(var(--j-nav) + 38px) max(var(--j-gutter),env(safe-area-inset-left));background:var(--j-ground);transition:filter var(--j-slow) var(--j-ease),scale var(--j-slow) var(--j-ease),opacity var(--j-slow) var(--j-ease),visibility 0s}
+.j-level{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px max(var(--j-gutter),env(safe-area-inset-right)) calc(var(--j-nav) + 38px) max(var(--j-gutter),env(safe-area-inset-left));background:var(--j-ground);transition:scale var(--j-slow) var(--j-ease),opacity var(--j-slow) var(--j-ease),visibility 0s}
 .j-level::-webkit-scrollbar{display:none}
 .j-level.is-behind{filter:blur(14px);scale:.96;opacity:.45}      /* the page you came from; also set inert */
-.j-level.is-off{opacity:0;scale:.96;visibility:hidden;transition-delay:0s,0s,0s,var(--j-slow)}
+.j-level.is-off{opacity:0;scale:.96;visibility:hidden;transition-delay:0s,0s,var(--j-slow)}
 .j-level.is-over{background:transparent}                         /* a level that opens over a blurred one */
 
 .j-head{display:flex;align-items:center;gap:12px;min-height:50px}
