@@ -6,7 +6,7 @@ This is the operating rule, read from GitHub main. A draft, a previous prompt, a
 
 **Start small, so the room goes to building** (his order, 31 December 2026: *"The goal is to maximise the context window available for building whilst giving the session enough context to understand how to build to the highest quality."*). A new session reads five things, whole, and nothing else before its first piece of work:
 1. this page;
-2. `DEFAULTS.md`: the twelve things every screen of every product does, and what to do when one changes;
+2. `DEFAULTS.md`: the thirteen things every screen of every product does, and what to do when one changes;
 3. the product's `AGENTS.md`;
 4. its one start page: the goal, his words, what is live, what is next, the addresses;
 5. the `START.md` or brief of the product it will touch, on that product's branch.
