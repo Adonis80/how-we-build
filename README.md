@@ -4,7 +4,7 @@ Start at [How we build](HOW-WE-BUILD.md). This index selects applicable material
 
 ## Products under this rulebook
 
-For a product (decision 0015): itsFor other products (decision 0015): its `AGENTS.md` whole; from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages the task needs, with what they reference; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed.
+What a session reads first is four things and no more: `HOW-WE-BUILD.md`, *Start*. After that, for a product, only what the task needs: from `PRODUCT.md`, its purpose, the rules it holds across every slice and the passages in question; from `roadmap.json`, how its order is set (its `_what_this_is` and order note), money milestones, open items with their `next` lines, the `retired` notes when an ideas review is due, and a `done` item only when its evidence is needed.
 
 - **Myst** — `https://github.com/Adonis80/myst` (private; paused 28 Oct 2026, his word). The App for Perfume Collectors: a Personal Nose that learns a person's taste, samples picked for them, and the value on collectors' shelves.
 - **Hemz OS** — `https://github.com/Adonis80/Hemz-OS` (private). The operating system for an alterations business, grown out of Alma's Alterations in Brighton.
@@ -31,12 +31,12 @@ The list, and how a repository makes itself current: `library/carries-sessions.m
 | `library/hypersolid.md`: *HyperSolid* | a product's map or a screen is new or reworked, before code |
 | `library/juku-style.md`: *HyperSolid: the Juku style* | a screen is designed, built or reviewed, or a design brief is written |
 | `library/voice-native.md`: *Voice Native* | work touches a product's assistant or its actions, or a screen's spoken path is mapped or built |
-| `library/carries-sessions.md`: *What every product carries* | starting or stopping a product session, merging, setting up or checking a product's repository or what its checks run, or a slice touches money milestones, evidence or the product's own pages |
+| `library/carries-sessions.md`: *What every product carries* | setting up or checking a product's repository or what its checks run, or a slice touches money milestones, evidence or the product's own pages |
 | `library/session-changeover.md`: *Session changeover* | the Juku OS Project's session starts, deciding to stay or start fresh, before starting a session or leaving one, and when a session relays for him as an assistant |
 | `library/his-opener.md`: *His opener* | a session he opens starts, the platform's consent guard refuses an act, or a session leaves with an act parked for his consent |
 | `library/two-stacks.md`: *The two stacks* | choosing the lead or its effort, starting, handing over or finishing work in either stack, deciding whether a job needs code mode, or a job that needs hands |
 | `library/max-subagent.md`: *The max subagent* | a lead hands its max piece on, or a product sets up or checks its max subagent file |
-| `library/long-sessions.md`: *Long sessions* | a product sets up or checks its repository for long sessions, a session's context fills early, or the Chairman asks how long sessions work |
+| `library/long-sessions.md`: *Long sessions* | a session is about to be started, a product sets up or checks its repository for long sessions, a session's context fills early, or the Chairman asks how long sessions work |
 | `library/model-registry.md`: *The model registry* | asking which model holds a role, or switching the model behind a role |
 | `library/consultant.md`: *The consultant* | asking the consultant for anything, answering its findings, settling a big idea with it, or setting its standing instructions, or it cannot be reached |
 | `library/ideas-for-later.md`: *Ideas for later* | a session spots an improvement it will not build now, a roadmap read shows ideas due for review, a session closes, or a `proposal` issue is raised, ranked or debated |
