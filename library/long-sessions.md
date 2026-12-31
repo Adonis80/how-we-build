@@ -52,6 +52,18 @@ Decide and tell him. His alone: spending, sign-in, customer data, anything that 
 
 Measured in one Hemz OS session, 30 December 2026: about 77,000 tokens before the first word, about 215,000 from its own first 12 steps of reading, then about 3,000 a step. Much of the reading was pictures opened as text and one list of 100 sessions. Another builder spent 312,000 on its reading list before writing a line. So the saving is in what the lead reads, above all at the start.
 
+**Before the first word**, measured on 31 December 2026, each in a fresh cloud session told only to say "ready":
+
+| What was left out | It held |
+|---|---|
+| nothing | 81,494 |
+| long skill descriptions (`skillListingMaxDescChars` 160) | 76,792 |
+| every connector and the artifact tools | 72,711 |
+| all of those, the platform's own tools for sessions, environments and saved tasks, and every skill | 33,657 |
+| in Hemz OS, only what no session there uses | 47,993 |
+
+Most of it is tools nobody calls, and it comes back after every shortening. A repository leaves them out in its `.claude/settings.json`: whole tool or server names under `permissions.deny`, `disableBundledSkills`, and a short `skillListingMaxDescChars`. List what the repository's sessions really use first, and keep it: Hemz OS keeps its database tools, a lead's session tools, keys and the Mac. A test lead there did all its start reading and answered on the method, holding 72,273. It works where the session holds that one repository. The kit leaves this alone, since on every machine it would also take tools from chats that are not building.
+
 ## A brief's reading list
 
 Name the few files the work opens, each with its size, and the lines needed where a file is long. Everything else goes to `scout`. A picture is looked at by `walker`, or opened as an image, never as text.
@@ -77,5 +89,6 @@ One line each, written by the session or the one that archives it. *Held after* 
 | CTO, Hemz OS | 30 Dec 15:01, 18 h 20 m | 8.5 h by its 16th hour | about 12 times | 87,000 to 104,000 | what was already built, so some was built again | he asked for a clean hand-over |
 | Advisor | 30 Dec 16:34, 23 h 54 m and going | 4.9 h | 8 times | not measured | not measured | still open when counted |
 | CTO, Hemz OS, the next | 31 Dec 09:20, 7 h 5 m and going | not measured | about 8 times | not measured | not measured | still open when counted |
+| CTO, the build method | 31 Dec 17:21, going | since it opened | once so far | 93,794 | nothing found missing yet | still open when counted |
 
 Before 14:38 on 30 December sessions were told to leave at a line. Three did, at 362,000, 412,000 and 490,000 of 1,000,000, none with its memory shortened once. They were not full; they were told to go.

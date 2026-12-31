@@ -11,7 +11,7 @@ What a session reads first is four things and no more: `HOW-WE-BUILD.md`, *Start
 - **Phena** — `https://github.com/Adonis80/phena` (private; paused 28 Oct 2026, his word). *Documenting the Phenomena*: first-person extraordinary experiences, near-death experiences first, explored through the River, at `phena.juku.pro`.
 - **Fixed** — `https://github.com/Adonis80/fixed` (private; its kit not yet merged; paused 28 Oct 2026, his word). A fair-price marketplace for local trades, heating first, at `fixed.juku.pro`. A working name.
 
-A repository not listed here is not under this rulebook. `Adonis80/juku-site`, which serves juku.pro, is one such. Papers for an idea not yet a product live in private `Adonis80/juku-os-papers`; that registers nothing. No session starts work on a paused product.
+The shared bricks every product uses, private `Adonis80/juku`, are under this rulebook too: not a product, so no roadmap. A repository not named here is not under this rulebook. `Adonis80/juku-site`, which serves juku.pro, is one such. Papers for an idea not yet a product live in private `Adonis80/juku-os-papers`; that registers nothing. No session starts work on a paused product.
 
 ## Where each product's plan lives
 
