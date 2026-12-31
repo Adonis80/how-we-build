@@ -39,12 +39,14 @@ The general helpers read up to 300,000 tokens each. None of it reached the lead,
 
 Under 1,500 characters. The rest is on the start page, never in the message.
 
+The goals follow the loop: the preview first, whatever is being built, sign-in and money included. A review, an attack or a full check is never a goal placed before the preview: it runs while he looks. On 31 December 2026 a sign-in builder was told to build the rules, have them attacked, and only then draw the screens. The rules took about three minutes; the attack and its mends took about 18 more, with nothing for him to tap.
+
 ```text
 You are the <role> for <product>, taking over from <session>.
 Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and START.md on <branch>. Nothing else yet.
 His words today: "<exact words>"
 Goals, in order: 1. … 2. … 3. …
-Search what is already built before each. Batch his messages into rounds: build whole, open once, publish the preview, tell him, start the next. He approves, it goes live, then checks and walks.
+The preview comes before any review. Search what is already built before each. Batch his messages into rounds: build whole, open once, publish the preview, tell him, start the next. He approves, it goes live, then checks and walks.
 Decide and tell him. His alone: spending, sign-in, customer data, anything that cannot be undone.
 ```
 
