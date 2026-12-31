@@ -19,7 +19,7 @@ It replaces the look of 4 and 5 November 2026 (words straight on the ground with
 9. **One job per screen.** Detail opens when you tap, and nothing gets squashed to fit.
 10. **Easy for everyone.** Tap areas stay thumb-sized, grey words stay readable, and light mode gets the same care as dark.
 
-Agreed with them: money is plain ink, never gold. Solid 3D icons are for choosing a thing (a garment, a product); simple line icons are for getting around.
+Agreed with them: money is plain ink, never gold. Solid 3D icons are for choosing a thing (a garment, a product); simple line icons are for getting around. The assistant has one icon and no other, on every screen (`library/voice-native.md`, *One sign*).
 
 ## (b) The parts
 
