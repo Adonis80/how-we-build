@@ -17,15 +17,15 @@ Then it searches the product's list of what is already built (`BUILT.md`, where 
 
 **Which rule wins.** This page governs the method. Product AGENTS.md supplies local facts and constraints. PRODUCT.md governs behaviour and overrides roadmap copies. How a screen looks: library/hypersolid.md alone governs it through the Juku kit. Every screen carries the one assistant icon, works by voice with a real AI, and speaks every language: library/voice-native.md. A product constitution holds only tokens, units, money, domain law and dated exceptions approved by picture. Approval covers only what was shown. Correct a conflicting copy in the same change. Keep a rule in one home. library/changing-the-rulebook.md says how a rule changes. Split by task, with no word quota.
 
-**Asking the Chairman.** Gather only reserved decisions. Show the picture or working journey, the consequence, link, taps, reply and what continues meanwhile. Give plain conclusions and actions. Never delegate technical work. If a platform refuses an act, record it and its release condition without retrying or routing around it. Use an authorised stack with hands for ordinary work. Only a file refused to every session even with his permission may go to him as one batched whole-file edit. Close replies with “continue to build here” or “ready to start fresh session” naming the successor or where to resume and what to type. End a final handover with ARCHIVE.
+**Asking the Chairman.** Gather only reserved decisions. Show the picture or working journey, the consequence, link, taps, reply and what continues meanwhile. Give plain conclusions and actions. Never delegate technical work. If a platform refuses an act, record it and its release condition without retrying or routing around it. Use an authorised stack with hands for ordinary work. Only a file refused to every session even with his permission may go to him as one batched whole-file edit. A reply never offers or weighs a fresh session. Only a session that has really ended closes its last message with ARCHIVE.
 
 **Choose by capability.** Models and tools are chosen by role from model-registry/registry.json. For a missing tool, find an approved route with the same role, data boundary and billing authority, and record why. A refusal cannot be routed around.
 
 ## Build
 
-Build selects one outcome for a real user. A screen, queue heading or shell command is insufficient. In the rulebook take the top ready pull request. In a product take the top ready item in its `roadmap.json` on main.
+Build selects one outcome for a real user. A screen, queue heading or shell command is insufficient. In the rulebook take the top ready pull request. In a product take the next line of its start page. `roadmap.json` is the long plan: never read it at the start; when the start page has nothing next, `scout` finds the top ready item in it.
 
-**Define the whole brick.** From the Juku defaults in library/carries-sessions.md map the accepted journey to a capability that can change and be tested independently. Reuse, extend or configure before adding. Freeze the goal, exclusions, risks, permitted operations, data owner, versioned inputs and outputs, callers, compatibility, off switch or rollback, test locations and an independently worked example including failure. Name omitted requirements. State the baseline and measurable change. Keep old consumers working until explicitly migrated. Redraw a coupled boundary before starting. A new feature after acceptance is its own item.
+**Define the whole brick.** From `DEFAULTS.md` map the accepted journey to a capability that can change and be tested independently. Reuse, extend or configure before adding. Freeze the goal, exclusions, risks, permitted operations, data owner, versioned inputs and outputs, callers, compatibility, off switch or rollback, test locations and an independently worked example including failure. Name omitted requirements. State the baseline and measurable change. Keep old consumers working until explicitly migrated. Redraw a coupled boundary before starting. A new feature after acceptance is its own item.
 
 **Small patch.** One named component, its contract and tests, one failing example. Shared pricing, data, identity and agreement changes are never a small patch. Stop on a repeated identical failure or an unexpected shared dependency.
 
@@ -37,7 +37,7 @@ Build selects one outcome for a real user. A screen, queue heading or shell comm
 
 One lead and one builder session at a time in a repository, and four live sessions in all (library/session-changeover.md). Inside a session several helpers may build at once, each on its own branch or its own files. No clock, polling or scheduled builder. Only the assistant's sweep wakes a session. With nothing ready, say so once and stop.
 
-1. Search what is already built, then inspect current main, the running journey and the smallest seam. What exists is used, moved or changed, never made again. State acceptance, non-goals and failure cases. Before screen code follow HyperSolid, the product map and required picture approval.
+1. Search what is already built, then inspect current main, the running journey and the smallest seam. What exists is used, moved or changed, never made again. State acceptance, non-goals and failure cases. Before screen code read `library/juku-style.md`, his ten rules, and the product map's lines for that screen. `library/hypersolid.md` and its picture rounds are only for a look he has not yet agreed.
 2. Check open PRs, branch from current main and open a draft.
 3. Gather everything he has asked for into one round and implement it whole, in one pass. Replace obsolete behaviour at its source. Keep one implementation per rule. Preserve locked prices, saved versions, tenant and role boundaries, consent and retention. Never invent a figure. An unrun result is unknown.
 4. Open it once, as a user would, to see that it works. Then publish: a preview where a screen or product waits for his yes, live where it does not. No suite, walk or review comes before this.
@@ -69,17 +69,26 @@ Before removing anything check what links to it, builds from it or restores from
 
 Search and bound each result before loading it. Never dump a repository, history or old prompt.
 
-**The size hook** warns a session when its context is filling. It never blocks a call, and if it breaks, work carries on. The one copy is `size-hook/` here, installed by each cloud environment's setup script and used in every repository. Every model's limits are in `size-hook/limits.json`; `"on": false` there is the off switch. A change to it goes straight to main, with no review and no long test, and running sessions fetch it within ten minutes. At its warning write what is settled into the brief or pull request and carry on: the session then shortens its own memory and continues in the same chat. Hand over only if it passes its limit unshortened or its quality slips.
+**Make one session last** (his orders, 30 and 31 December 2026: hours of work in one session, 400,000 tokens at most; *"This session was the first session that truly worked and built. Therefore, we must codify The method"*; *"This is perhaps the most valuable part of Juku and it must be applied to every session"*). This is its one written home. Every other page points here.
 
-**Make one session last** (his orders, 30 and 31 December 2026: hours of work in one session, 400,000 tokens at most; *"This session was the first session that truly worked and built. Therefore, we must codify The method"*). What fills a session is what it reads, not what it builds. So the lead keeps the goal, the decisions and the joins, and helpers keep the raw material.
+What makes a session last, in order:
+1. **It carries on.** Size is never a reason to leave. A session ends when its subject changes, when its quality slips (the same mistake twice, or it cannot say what is next), or on his word. The CTO's session stays. A builder's session holds one product through many rounds and is archived when that product's brief is met.
+2. **Its memory shortens itself** at about 304,000 tokens and it goes on in the same chat. The size hook says so at 270,000: write what is settled into the brief or pull request, then carry on. Afterwards, open the start page or brief again first.
+3. **The right things are kept:** his latest words, the goal, each decision with its reason, the branches and addresses, what is done, what is owed. Each decision goes in the brief or pull request as it is made, and each finished thing in the built list, so nothing depends on memory.
+4. **Helpers do the reading.** What fills a session is what it reads, not what it builds. The lead keeps the goal, the decisions and the joins; helpers keep the raw material.
+5. **Long outputs are cut**, and the whole of each is kept in a file.
+
+**It arrives by itself.** `size-hook/install.py`, run by the setup script of each cloud environment, gives every session in every repository the 400,000 window, the output cap, the trimmer, the helpers, what to keep, and the method in nine lines, said at each start and again after each shortening (`size-hook/method.md`). A repository carries none of it; where one has its own, its own wins. It never blocks a call or a start. `"on": false` in `size-hook/limits.json` is the off switch. A change is tried in a fresh session, passes `size-hook/test.py`, then goes to main: running sessions have new words and limits within ten minutes, and new sessions have the rest at their start. A session on a machine without it, his Mac's included, works by this page.
+
+**Who does what.**
 - **The lead** (the CTO's seat) plans the round, writes the briefs, builds what carries prices, saved versions, sign-in and joins, puts the pieces together, publishes and talks to him.
-- **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research. It answers in under 300 words, with file and line. A helper's reading never enters the lead's context.
+- **Send a helper** to read anything long or unknown: a page with pictures in it, a log, a list of sessions, a survey of the code, web research. It answers in under 300 words, with file and line.
 - **Use the lightest helper that does it well, by name.** `scout` finds and reads, `web-fetch` reads the web, `maker` builds an ordinary piece, `walker` uses the live page. A named helper starts about six times lighter than a general one. A general helper on the lead's model is for a whole engine, a whole set of screens or hard research.
 - **Send independent pieces out together**, up to about eight at once. A helper gets the goal, its files, what was found already built and what done looks like, in under 6,000 characters. Two never write the same file.
-- **A new product, or a rebuild of one, goes to a builder session of its own**, one at a time, archived when its brief is met, the next one started as it ends.
+- **A new product, or a rebuild of one, goes to a builder session of its own**, one at a time.
 - **Measure before opening.** Check a file's or page's size first. Take the lines needed. Never open embedded pictures as text, or list more than 20 sessions.
-- **Write it down as it is settled.** The brief or pull request holds each decision and the built list holds each finished thing, so nothing depends on memory. A session's memory being shortened is then normal: it carries on in the same chat.
-- **Every product carries the helpers and settings** that make this work. They, the models used, the measured session and the words to start one: library/long-sessions.md.
+
+The evidence, the words that start a session and the log of long ones: library/long-sessions.md.
 
 The PR carries goal, acceptance, what is done, what is left, evidence and preview. A checkpoint or brief gives facts and goals, never the method. See library/session-changeover.md.
 

@@ -37,7 +37,7 @@ The list, and how a repository makes itself current: `library/carries-sessions.m
 | `library/his-opener.md`: *His opener* | a session he opens starts, the platform's consent guard refuses an act, or a session leaves with an act parked for his consent |
 | `library/two-stacks.md`: *The two stacks* | choosing the lead or its effort, starting, handing over or finishing work in either stack, deciding whether a job needs code mode, or a job that needs hands |
 | `library/max-subagent.md`: *The max subagent* | a lead hands its max piece on, or a product sets up or checks its max subagent file |
-| `library/long-sessions.md`: *Long sessions* | a session is about to be started, a product sets up or checks its repository for long sessions, a session's context fills early, or the Chairman asks how long sessions work |
+| `library/long-sessions.md`: *Long sessions* | a session is about to be started, a session's context fills early, or the Chairman asks how long sessions work |
 | `library/model-registry.md`: *The model registry* | asking which model holds a role, or switching the model behind a role |
 | `library/consultant.md`: *The consultant* | asking the consultant for anything, answering its findings, settling a big idea with it, or setting its standing instructions, or it cannot be reached |
 | `library/ideas-for-later.md`: *Ideas for later* | a session spots an improvement it will not build now, a roadmap read shows ideas due for review, a session closes, or a `proposal` issue is raised, ranked or debated |

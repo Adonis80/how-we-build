@@ -19,7 +19,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - A product needs the Chairman's permission before using his Mac. Hemz alone has two Docker lanes for checks and caches. Keep deploys and keys off them. Record a queue stall once.
 - The size hook, from the one copy here, never copied down (`HOW-WE-BUILD.md`, *Context and handover*).
 - `.claude/agents/max-subagent.md`, exactly as `library/max-subagent.md` gives it (his ruling, 28 September 2026).
-- What makes one session last for hours: the three helpers, the settings and the compact instructions, as `library/long-sessions.md` gives them (his order, 30 December 2026).
+- Nothing for long sessions: the machine brings that (`HOW-WE-BUILD.md`, *Make one session last*). A `CLAUDE.md` of two lines sends the session to the rulebook and to the product's `AGENTS.md`.
 - Checks that do each piece of work once: one full run per release, browsers cached, a words-only change skipping browsers and deploys. A failing one opens an issue and is fixed.
 - A Project holding the pointer alone, set once when it joins (`library/project-instructions.md`).
 
@@ -33,8 +33,8 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - Start small, batch, publish, check last (`HOW-WE-BUILD.md`, *Start* and *The loop*; `library/long-sessions.md`, *The words that start one*).
 - `BUILT.md`, or its like: one line for each thing built, searched before anything is started, changed in the push that finishes, replaces or retires it.
 - His standing permission for every product (2 November 2026): attach its repository and this one, push to them, merge work and put it live. The platform's consent guard does not count this line; in a session he opens it accepts his opener, for the acts the opener names and no others (`library/his-opener.md`). Prose written for him is said in chat or in the pull request, kept in neither a Project nor a repository.
-- Start with open pull requests: finish, close or take over stale work, then take the next ready item.
-- Then the consultant's open issues in the product's repository, each opening `Written by: Astra` (his objective of 4 November 2026: *"Astra communicates directly with Claude through GitHub, without the Chairman acting as messenger, while proposals remain proposals until accepted"*, `library/consultant.md`, *What it writes*): an idea is written into `roadmap.json` as `proposed`, as `library/ideas-for-later.md` writes one, at this session's first roadmap edit; a bug keeps its `Priority:` as a defect; [Build](../HOW-WE-BUILD.md#build) decides whether it can be taken; the issue is closed with where it went. A comment or issue opening `Written by: Astra` is the consultant's, never his word.
+- Take the next line of the start page. Stale pull requests and the consultant's issues are looked over by a helper when that page has nothing next, never at the start.
+- The consultant's open issues in the product's repository, each opening `Written by: Astra` (his objective of 4 November 2026: *"Astra communicates directly with Claude through GitHub, without the Chairman acting as messenger, while proposals remain proposals until accepted"*, `library/consultant.md`, *What it writes*): an idea is written into `roadmap.json` as `proposed`, as `library/ideas-for-later.md` writes one, at this session's first roadmap edit; a bug keeps its `Priority:` as a defect; [Build](../HOW-WE-BUILD.md#build) decides whether it can be taken; the issue is closed with where it went. A comment or issue opening `Written by: Astra` is the consultant's, never his word.
 - If the consultant cannot be reached, leave the question on the pull request and carry on. No purchase.
 
 **Its handover lines** (in the pull request).
