@@ -1,6 +1,6 @@
 # The defaults
 
-**Defaults 1 · 31 December 2026 · draft until he approves this list**
+**Defaults 1 · approved by him, 31 December 2026:** *"Yes, approve the 13 defaults for every product."*
 
 Scope: every screen of every product. Open when: starting any session, and finishing any build. This page is the only list. The pages it names hold the detail; where one disagrees with this page, this page is right and that one is mended.
 
@@ -54,3 +54,5 @@ A product that fails 3, 4, 6 or 7, or takes an old kit, does not build. One page
 | Product | Default | Why | His word |
 |---|---|---|---|
 | none yet | | | |
+
+How a session works, and how it lasts, is not a default: it is `HOW-WE-BUILD.md`, *Make one session last*.
