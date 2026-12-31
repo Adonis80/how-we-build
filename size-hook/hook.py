@@ -54,9 +54,9 @@ def warning(limits, model, used, seen):
     seen[name] = band  # falls again after a compaction, so the next climb warns
     if band <= told:
         return None
-    return (f"Size hook: {used:,} of {usable:,} usable tokens on {name} ({used * 100 // usable}%). "
-            "Write what is settled into the brief or pull request and carry on: the session shortens itself and continues. "
-            "Hand over only past the limit or if quality slips. Nothing is blocked.")
+    return (f"Size hook: {used:,} tokens held on {name}. This session's memory shortens itself at about "
+            f"{limits['shortens_at']:,}, and it carries on in this chat. Now, in passing: write what is settled into the "
+            "brief or pull request, with his latest words and what is next. Then carry on. Nothing is blocked, and this is no reason to hand over.")
 
 
 def main():

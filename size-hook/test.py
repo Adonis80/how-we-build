@@ -17,7 +17,7 @@ spec.loader.exec_module(hook)
 limits = json.load(open(os.path.join(here, "limits.json"), encoding="utf-8"))
 assert isinstance(limits["on"], bool)
 for name, v in limits["models"].items():
-    assert 0 < v["warn_at"] < v["usable"], name
+    assert 0 < v["warn_at"] < limits["shortens_at"] < v["usable"], name  # it speaks before the shortening
     seen = {}
     say = lambda used, model=name: hook.warning(limits, model, used, seen)
     step = v["usable"] * hook.STEP // 100 + 1
