@@ -41,6 +41,6 @@ flowchart TB
   PP -. "moves into on joining" .-> PL
 ```
 
-**Reading it.** A session starts in a Project, or as a fired successor (`library/session-changeover.md`), which sends it to the one start path, `HOW-WE-BUILD.md`'s first lines (that page whole, then the README, its index). The README's map sends it to one product repo; the library opens only on a trigger. Work merges, goes live, and is checked there. The Roadmap reads each product's plan and shows it to the Chairman, who answers only what is his.
+**Reading it.** A session starts in a Project or in the cloud, and either sends it to the one start path, `HOW-WE-BUILD.md`, *Start*. The README's map sends it to one product repo; the library opens only on a trigger. Work merges, goes live, and is checked there. The Roadmap reads each product's plan and shows it to the Chairman, who answers only what is his.
 
 **Who owns which truth.** How we build: this repository. What a product is and does next: its own repository. Which model does a job: `model-registry/registry.json`. Why a rule is what it is: the decision issues and `juku-library/`. Papers for an idea not yet a product: `juku-os-papers`. A Project holds a pointer to GitHub, never a copy of any of these.

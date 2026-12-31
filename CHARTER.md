@@ -1,6 +1,6 @@
 # Systems Blueprint v2.1
 
-**Status:** Current charter, 12 September 2026. Read for rationale, not as routine build context.
+**Status:** Current charter, 12 September 2026. History, read only for why a rule began. How a session starts, how long it lasts and how many helpers it uses are `HOW-WE-BUILD.md`'s alone, and what this page says of them is replaced (31 December 2026).
 **Primary outcome:** Dhayan can move between interchangeable AI development stacks while GitHub preserves the work, and each stack can ship accepted software with minimal founder coordination.
 **Supersedes:** Earlier development-system blueprints, control planes, orchestration proposals, permanent model assignments and instruction stacks.
 
