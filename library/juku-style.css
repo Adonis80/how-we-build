@@ -2,7 +2,7 @@
    Drawn from the screens he approved on 31 December 2026 and his ten rules
    (library/juku-style.md). Product screens use these tokens and classes and
    add no size, gap or timing of their own. Loads nothing from outside.
-   Dark is the default; <html data-theme="light"> is light.
+   Dark is the default; <html data-theme="light"> or <html data-look="light"> is light.
    ═══════════════════════════════════════════════════════════════════════ */
 
 /* 1. TOKENS ─────────────────────────────────────────────────────────── */
@@ -24,13 +24,15 @@
   --j-sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   --j-t-title:25px; --j-t-section:18px; --j-t-name:16px; --j-t-body:14px; --j-t-note:13px; --j-t-label:12px; --j-t-figure:40px;
   /* space */
-  --j-gutter:18px; --j-between:28px; --j-near:4px; --j-gap:13px; --j-tap:44px; --j-row:66px; --j-nav:84px;
+  --j-gutter:18px; --j-between:28px; --j-near:4px; --j-gap:13px; --j-tap:44px; --j-row:66px; --j-nav:60px;
   /* corners */
   --j-r-card:22px; --j-r-btn:16px; --j-r-icon:15px; --j-r-tile:14px; --j-r-sheet:30px;
   /* motion */
   --j-ease:cubic-bezier(.22,1,.36,1); --j-slow:500ms; --j-quick:250ms;
+  /* the void: how far back the page behind falls. A blur is switched, never animated: it kills Safari */
+  --j-void-scale:.86; --j-void-blur:14px; --j-void-dim:.3;
 }
-:root[data-theme="light"]{
+:root:is([data-theme="light"],[data-look="light"]){
   color-scheme:light;
   --j-ground:#F3F4FA; --j-ink:#0B1230; --j-ink-2:#3D4563; --j-ink-3:#565E7C;
   --j-surface:#FFF; --j-hair:rgba(20,34,84,.09); --j-track:#DDE2F2; --j-line-field:#7C839C;
@@ -56,8 +58,8 @@
 .j-screen{position:relative;height:100dvh;overflow:hidden;isolation:isolate;background:var(--j-ground)}
 .j-level{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px max(var(--j-gutter),env(safe-area-inset-right)) calc(var(--j-nav) + 38px) max(var(--j-gutter),env(safe-area-inset-left));background:var(--j-ground);transition:scale var(--j-slow) var(--j-ease),opacity var(--j-slow) var(--j-ease),visibility 0s}
 .j-level::-webkit-scrollbar{display:none}
-.j-level.is-behind{filter:blur(14px);scale:.96;opacity:.45}      /* the page you came from; also set inert */
-.j-level.is-off{opacity:0;scale:.96;visibility:hidden;transition-delay:0s,0s,var(--j-slow)}
+.j-level.is-behind{filter:blur(var(--j-void-blur));scale:var(--j-void-scale);opacity:var(--j-void-dim)}      /* the page you came from; also set inert */
+.j-level.is-off{opacity:0;scale:var(--j-void-scale);visibility:hidden;transition-delay:0s,0s,var(--j-slow)}
 .j-level.is-over{background:transparent}                         /* a level that opens over a blurred one */
 
 .j-head{display:flex;align-items:center;gap:12px;min-height:50px}
@@ -90,7 +92,7 @@
 .j-row.is-plain{grid-template-columns:minmax(0,1fr) auto}
 .j-tile{width:42px;height:42px;border-radius:var(--j-r-tile);display:grid;place-items:center;background:color-mix(in srgb,var(--a,var(--j-ink-3)) 19%,transparent);color:var(--a,var(--j-ink))}
 .j-tile svg{width:20px;height:20px}
-:root[data-theme="light"] .j-tile{color:color-mix(in srgb,var(--a,var(--j-ink)) 62%,#0B1230)}
+:root:is([data-theme="light"],[data-look="light"]) .j-tile{color:color-mix(in srgb,var(--a,var(--j-ink)) 62%,#0B1230)}
 .j-name{display:block;font-size:var(--j-t-name);font-weight:500;line-height:1.3;overflow-wrap:anywhere}
 .j-row .j-note{display:block}
 .j-value{font-size:var(--j-t-name);font-weight:500;text-align:end;white-space:nowrap}
@@ -119,8 +121,8 @@
 .j-label{display:block;margin-bottom:6px;font-size:var(--j-t-note);font-weight:500;color:var(--j-ink-2)}
 
 /* 7. GETTING AROUND, AND WHAT RISES ─────────────────────────────────── */
-.j-nav{position:absolute;z-index:3;inset:auto 0 0;height:calc(var(--j-nav) + env(safe-area-inset-bottom));padding:0 8px calc(10px + env(safe-area-inset-bottom));display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;background:color-mix(in srgb,var(--j-ground) 86%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 -1px 0 var(--j-hair)}
-.j-nav>*{display:grid;justify-items:center;align-content:center;gap:4px;min-height:58px;font-size:var(--j-t-label);font-weight:500;color:var(--j-ink-3)}
+.j-nav{position:absolute;z-index:3;inset:auto 0 0;height:calc(var(--j-nav) + env(safe-area-inset-bottom));padding:0 8px env(safe-area-inset-bottom);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:center;background:color-mix(in srgb,var(--j-ground) 86%,transparent);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 -1px 0 var(--j-hair)}
+.j-nav>*{display:grid;justify-items:center;align-content:center;gap:3px;min-height:var(--j-nav);font-size:var(--j-t-label);font-weight:500;color:var(--j-ink-3)}
 .j-nav svg{width:23px;height:23px}
 .j-nav [aria-current]{color:var(--j-ink)}
 .j-nav [aria-current] svg{color:var(--j-turq)}
