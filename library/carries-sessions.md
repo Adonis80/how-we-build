@@ -19,7 +19,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - A product needs the Chairman's permission before using his Mac. Hemz alone has two Docker lanes for checks and caches. Keep deploys and keys off them. Record a queue stall once.
 - The size hook, from the one copy here, never copied down (`HOW-WE-BUILD.md`, *Context and handover*).
 - `.claude/agents/max-subagent.md`, exactly as `library/max-subagent.md` gives it (his ruling, 28 September 2026).
-- Nothing for long sessions: the machine brings that (`HOW-WE-BUILD.md`, *Make one session last*). A `CLAUDE.md` of two lines sends the session to the rulebook and to the product's `AGENTS.md`.
+- Nothing for long sessions: the machine brings that (`HOW-WE-BUILD.md`, *Make one session last*). A short `CLAUDE.md` gives the address to fetch the rulebook from (never attached: a second repository switches off this one's settings), points to the product's `AGENTS.md`, and says what a shortened memory keeps. Its `.claude/settings.json` leaves out the tools no session there uses (`library/long-sessions.md`, *What fills a session*).
 - Checks that do each piece of work once: one full run per release, browsers cached, a words-only change skipping browsers and deploys. A failing one opens an issue and is fixed.
 - A Project holding the pointer alone, set once when it joins (`library/project-instructions.md`).
 

@@ -12,7 +12,7 @@ Scope: every repository under this rulebook, in either stack. Open when: asking 
 
 **Who pays.** Each provider in the registry says its `funding`: `cash` billed per request, `credit` a free balance with the day it lapses, or `plan` a subscription's allowance. His ruling, 23 December 2026: “make models and funding routes independently interchangeable” and “Prioritise expiring free credits and never silently fall back to paid usage” ([Hemz-OS #579](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8018533984)).
 
-**No independent reviewer runs** (his order, 29 December 2026). The registry's `reviewer-` roles are called by nothing here. Myst, Phena and Fixed are paused and their own gates still call the deleted shared reviewer, so those gates are removed before a product restarts.
+**No independent reviewer runs** (his order, 29 December 2026). The registry's `reviewer-` roles are called by nothing here. Myst's gate, and Fixed's and Phena's pages that called it, come out with one pull request each, opened 31 December 2026; two older drafts, Fixed's #1 and Phena's #3, still hold a copy and are not merged with it in.
 
 **Switching.** Change the role's `model` in the registry to another on its approved list, raise the revision, add an upgrade log line, and run `resolve.py REGISTRY --check`. A model new to the approved list is its own choice, with its source and date.
 
