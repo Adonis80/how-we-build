@@ -1,6 +1,6 @@
 # The defaults
 
-**Defaults 1 · approved by him, 31 December 2026:** *"Yes, approve the 13 defaults for every product."*
+**Defaults 2 · 1 January 2027.** The thirteen, approved by him on 31 December 2026: *"Yes, approve the 13 defaults for every product."* Number 7 changed the next day, on his words: *"we should build in a way that allows us to easily plug in languages, but we do that after we have approved the product. In other words, we update the languages periodically. They are not built at the same time as everything else."*
 
 Scope: every screen of every product. Open when: starting any session, and finishing any build. This page is the only list. The pages it names hold the detail; where one disagrees with this page, this page is right and that one is mended.
 
@@ -16,7 +16,7 @@ His words, 31 December 2026: *"we need to be really clear, first of all, about w
 | 4 | **Back and Home** | Two icons on every screen, no words. Back is one step. Home is the dashboard, or that person's own first screen | the kit |
 | 5 | **One slim row** | Everything at the bottom of a phone is one row. Swipes where they help, never the only way | the kit |
 | 6 | **The assistant** | One sign, the same on every screen. It can say what is on the screen and do what the screen does. A real AI or silence | `library/voice-native.md` |
-| 7 | **Every language** | No word typed into a screen. All translations go in with the English, and right to left works | `library/carries-sessions.md` |
+| 7 | **Every language** | Ready for every language from the first day, built in English: every word in the one word file, a layout that takes longer words and right to left. The languages themselves go in after he has approved the product, and are brought up to date together, from time to time. Never in the same round as a screen. A word with no translation yet shows in English | `library/carries-sessions.md` |
 | 8 | **Every currency** | A shop works in its own currency, and one job can be in another. Recorded money is never converted | `library/carries-sessions.md` |
 | 9 | **API first** | Everything a person can do is one named action with an address, so an agent can do the whole job without opening a screen. Screens call the same actions | `library/carries-sessions.md` |
 | 10 | **Plug-in points** | The product lists what it gives and what it takes, with a version. It works alone, reads no other product's code or storage, and can be updated without touching the rest | `library/carries-sessions.md` |
@@ -45,9 +45,9 @@ A product can still be built and released on its own. Only the kit is shared.
 
 The message that says a screen is ready carries the card, made by a machine where a machine can tell, and by looking where it cannot:
 
-> **Defaults 1: 12 of 13.** Not yet: every currency (Orders works in pounds only; the rest go in next).
+> **Defaults 2: 12 of 13.** Not yet: every currency (Orders works in pounds only; the rest go in next).
 
-A product that fails 3, 4, 6 or 7, or takes an old kit, does not build. One page on the preview site shows every product against all thirteen, so nobody has to ask.
+A product that fails 3, 4, 6 or 7, or takes an old kit, does not build. For 7 that means a word typed into a screen or a layout that breaks, never a translation still to come: the card names the languages that are behind. One page on the preview site shows every product against all thirteen, so nobody has to ask.
 
 ## Exceptions
 
