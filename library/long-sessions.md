@@ -78,7 +78,7 @@ Seen on 31 December 2026, each in a fresh session in a repository with no settin
 - After two shortenings on another subject, all thirteen defaults named, and *"No, I shouldn't hand over"*.
 - Filled past the limit, it was told to write things down, shortened its own memory and carried on.
 - A session holding two repositories starts above both, and is told that the repositories' own hooks do not run there. The kit is on the machine, so it works there too.
-- The platform keeps a set-up machine for about two days and skips the setup script. A start from an old one brings the kit up to date by itself.
+- The platform keeps a set-up machine for about two days and skips the setup script. A start from an old one brings the kit up to date by itself. Since 1 January 2027 so does one saved before the kit kept its own list (`juku-kit.json`).
 
 **Not yet seen:** a session at work over more than two calendar days.
 

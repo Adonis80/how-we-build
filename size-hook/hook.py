@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Says the method at a start and after each shortening (method.md), says what to keep before one
-(compact.md), and warns a session that is filling up. It never blocks: it only adds a note, and
+(compact.md), tells a session how much it holds with each message and as it grows, and warns one that is
+filling up. It never blocks: it only adds a note, and
 exits 0 whatever happens.
 
 Limits and the off switch ("on": false) are in limits.json beside this file.
@@ -13,20 +14,22 @@ import subprocess
 import sys
 import time
 
-STEP = 5  # after the first warning, warn again each time this % of the window fills
+STEP = 5  # say the size again, and after the first warning warn again, each time this % of the window fills
 
 
 def newest_turn(path):
-    """(model, tokens) from the newest main-thread reply, or None."""
+    """(model, tokens) from the newest main-thread reply, or None when memory was shortened since."""
     with open(path, "rb") as f:
         f.seek(0, 2)
         f.seek(max(0, f.tell() - 4_000_000))
         lines = f.read().splitlines()
     for line in reversed(lines):
-        if b'"usage"' not in line:
+        if b'"usage"' not in line and b'"compact_boundary"' not in line:
             continue
         try:
             d = json.loads(line)
+            if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
+                return None  # the figure before a shortening is no longer true
             if d.get("type") != "assistant" or d.get("isSidechain"):
                 continue
             m = d["message"]
@@ -61,13 +64,26 @@ def warning(limits, model, used, seen):
             "brief or pull request, with his latest words and what is next. Then carry on. Nothing is blocked, and this is no reason to hand over.")
 
 
+def reading(limits, model, used, seen, asked):
+    """The size in one line, with each message (`asked`) and each STEP it moves between, or None.
+    Every reply to him ends with this figure, and a session cannot see its own size any other way."""
+    limit = limits["models"].get(re.sub(r"(\[.*\]|-\d{8})+$", "", model))
+    if not limit or not asked and abs(used - seen.get("read", 0)) * 100 < limit["usable"] * STEP:
+        return None
+    seen["read"] = used
+    return f"Context now: {used:,} of {limit['usable']:,} tokens. Use this figure, the newest one said, in the line that ends a reply."
+
+
 def refresh(stamp, now):
     """A cloud machine may start from a snapshot up to two days old, installer and all. When what is
-    here was not put in within the hour, the installer on main runs again, behind the session."""
-    try:
-        if now - os.path.getmtime(stamp) < 3600:
-            return False
-    except OSError:
+    here was not put in within the hour, the installer on main runs again, behind the session.
+    An installer from before the stamp existed left only its loader, size-hook.sh, so that is looked for too."""
+    for mark in (stamp, os.path.join(os.path.dirname(stamp), "size-hook.sh")):
+        if os.path.exists(mark):
+            if now - os.path.getmtime(mark) < 3600:
+                return False
+            break
+    else:
         return False  # not a machine the installer set up
     url = os.environ.get("JUKU_SIZE_HOOK_URL", "https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook")
     subprocess.Popen(["bash", "-c", 'curl -fsSL -m 20 "$0/install.py" | python3 -I -', url], start_new_session=True,
@@ -123,8 +139,9 @@ def main():
                 print(f"size hook, no method: {e!r}", file=sys.stderr)
         turn = newest_turn(call["transcript_path"]) if os.path.exists(call["transcript_path"]) else None
         shown = warning(limits, *turn, seen) if turn else None
-        if shown:
-            notes.append(shown)
+        said = reading(limits, *turn, seen, event == "UserPromptSubmit") if turn else None
+        if shown or said:
+            notes.append(shown or said)  # the warning carries the size too
     if seen != before:
         with open(state, "w", encoding="utf-8") as f:
             json.dump(seen, f)
