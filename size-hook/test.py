@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,10 +32,25 @@ assert "no limit" in hook.warning(limits, "claude-new-9", 10, seen)
 assert hook.warning(limits, "claude-new-9", 20, seen) is None
 print("size hook: ok")
 
-for event, start in (("SessionStart", "**How a session works here**"), ("PreCompact", "Keep, in this order")):
-    said = subprocess.run([sys.executable, "-I", os.path.join(here, "hook.py")], text=True, capture_output=True,
-                          input=json.dumps({"hook_event_name": event, "session_id": "t", "transcript_path": "/nowhere"}))
-    assert said.returncode == 0 and said.stdout.startswith(start) and len(said.stdout) < 10000, event  # the platform's cap
+KEEP, WORDS = "Keep, in this order", "**How a session works here**"
+with tempfile.TemporaryDirectory() as home:  # a machine from before the words existed: no start hook, no method.md
+    at = os.path.join(home, "kit")
+    os.mkdir(at)
+    for f in ("hook.py", "limits.json", "compact.md"):
+        shutil.copy(os.path.join(here, f), at)
+
+    def say(event, session="old", source=None):
+        out = subprocess.run([sys.executable, "-I", os.path.join(at, "hook.py")], text=True, capture_output=True,
+                             env={**os.environ, "HOME": home, "JUKU_SIZE_HOOK_URL": "file://" + here},
+                             input=json.dumps({"hook_event_name": event, "session_id": session, "source": source, "transcript_path": "/nowhere"}))
+        assert out.returncode == 0 and not out.stderr and len(out.stdout) < 10000, (event, out.stderr)  # the platform's cap
+        return json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"] if out.stdout.startswith("{") else out.stdout
+
+    assert say("UserPromptSubmit").startswith(WORDS) and say("UserPromptSubmit") == say("PostToolUse") == ""
+    assert say("PreCompact").startswith(KEEP) and say("PostToolUse").startswith(WORDS) and say("UserPromptSubmit") == ""
+    # a machine with the start hook hears them there, and not twice
+    assert say("SessionStart", "new", "startup").startswith(WORDS) and say("UserPromptSubmit", "new") == ""
+    assert say("PreCompact", "new").startswith(KEEP) and say("SessionStart", "new", "compact").startswith(WORDS) and say("PostToolUse", "new") == ""
 with open(os.path.join(here, "..", "DEFAULTS.md"), encoding="utf-8") as f:  # the names said are the names approved
     names = re.findall(r"^\| \d+ \| \*\*(.+?)\*\*", f.read(), re.M)
 with open(os.path.join(here, "method.md"), encoding="utf-8") as f:
