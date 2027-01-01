@@ -27,6 +27,13 @@ Then it searches the product's list of what is already built (`BUILT.md`, where 
 
 Build selects one outcome for a real user. A screen, queue heading or shell command is insufficient. In the rulebook take the top ready pull request. In a product take the next line of its start page. `roadmap.json` is the long plan: never read it at the start; when the start page has nothing next, `scout` finds the top ready item in it.
 
+**Who builds what** (his direction, 1 January 2027, for a new product). Three do it and one answers for it. Before the first screen open `library/two-stacks.md`, *Two designs, one builder*: it has the steps.
+- **The lead** (Claude Opus, the session he is talking to) writes the one brief, draws its own screens, joins the best of both designs, reads and runs every piece, and alone writes prices, sums about money, saved versions, sign-in and joins.
+- **Astra** (`designer-second`, on his ChatGPT subscription) draws the same new screens from the same brief, apart. It designs and never builds the app.
+- **Kimi** (`coder-fast`, through OpenRouter, from his small balance) builds most of the rest, in small pieces, each under a cap in dollars.
+
+Neither being there ever stops the build: the lead says so and carries on with helpers. In a product already running, the lead and its helpers build as before. The models behind the roles are in `model-registry/registry.json`.
+
 **Define the whole brick.** From `DEFAULTS.md` map the accepted journey to a capability that can change and be tested independently. Reuse, extend or configure before adding. Freeze the goal, exclusions, risks, permitted operations, data owner, versioned inputs and outputs, callers, compatibility, off switch or rollback, test locations and an independently worked example including failure. Name omitted requirements. State the baseline and measurable change. Keep old consumers working until explicitly migrated. Redraw a coupled boundary before starting. A new feature after acceptance is its own item.
 
 **Small patch.** One named component, its contract and tests, one failing example. Shared pricing, data, identity and agreement changes are never a small patch. Stop on a repeated identical failure or an unexpected shared dependency.
@@ -43,7 +50,7 @@ Build selects one outcome for a real user. A screen, queue heading or shell comm
 
 **Half an eye on what the work uses** (his order, the same day: *"get every builder to proactively spot opportunities for saving money and saving resources … We don't want to distract the builder from its main task. It's more just keeping a general eye on efficiency and optimization."*). Money, a supplier's limits, machine minutes, AI use, the same work done twice. Before anything that repeats by itself, know which limit it counts against and how often it will run. Waste that is quick and safe to end is ended inside the work in hand. Anything else is one line in the closing message: what, how much, the fix. Halfway to a limit, say so. It never delays the main task, starts no hunt and no watcher, and drops no check, safeguard or quality he would notice.
 
-One lead and one builder session at a time in a repository, and four live sessions in all (library/session-changeover.md). Inside a session several helpers may build at once, each on its own branch or its own files. No clock, polling or scheduled builder. With nothing ready, say so once and stop.
+One session builds a product at a time. Separate products run side by side when he starts them (he started Money beside sign-in, 1 January 2027), each on its own branch and its own files, and four live sessions in all (library/session-changeover.md). Inside a session several helpers may build at once, each on its own branch or its own files. No clock, polling or scheduled builder. With nothing ready, say so once and stop.
 
 1. Search what is already built, then inspect current main, the running journey and the smallest seam. What exists is used, moved or changed, never made again. State acceptance, non-goals and failure cases. Before screen code read `library/juku-style.md`, his ten rules, and the product map's lines for that screen. `library/hypersolid.md` and its picture rounds are only for a look he has not yet agreed.
 2. Check open PRs, branch from current main and open a draft.
