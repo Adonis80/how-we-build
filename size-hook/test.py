@@ -30,6 +30,21 @@ for name, v in limits["models"].items():
 seen = {}
 assert "no limit" in hook.warning(limits, "claude-new-9", 10, seen)
 assert hook.warning(limits, "claude-new-9", 20, seen) is None
+seen = {}
+read = lambda used, asked=False, model="claude-opus-5-6[1m]": hook.reading(limits, model, used, seen, asked)
+assert "153,421 of 400,000" in read(153421, True)  # below the warning it was silent, and the session could not say its size
+assert read(153500) is None and "153,500" in read(153500, True) and "174,000" in read(174000)
+assert "90,000" in read(90000)  # after a shortening
+assert read(10, True, "claude-new-9") is None
+with tempfile.TemporaryDirectory() as d:  # the newest reply is read, never one from before a shortening
+    path = os.path.join(d, "t.jsonl")
+    reply = {"type": "assistant", "message": {"model": "claude-opus-5-6", "usage": {"input_tokens": 2, "cache_read_input_tokens": 300000, "output_tokens": 5}}}
+    cut = {"type": "system", "subtype": "compact_boundary"}
+    quoted = {"type": "user", "message": {"content": json.dumps(cut)}}  # a session reading another's log
+    for lines, want in (([reply, quoted], ("claude-opus-5-6", 300007)), ([reply, cut], None), ([cut, reply], ("claude-opus-5-6", 300007))):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(map(json.dumps, lines)))
+        assert hook.newest_turn(path) == want, lines
 print("size hook: ok")
 
 KEEP, WORDS = "Keep, in this order", "**How a session works here**"
@@ -86,6 +101,9 @@ with tempfile.TemporaryDirectory() as home:  # only a stale kit is put in again,
     kit.write(stamp, b"{}")
     at = os.path.getmtime(stamp)
     assert hook.refresh(stamp, at + 60) is False and hook.refresh(stamp, at + 7200) is True
+    os.remove(stamp)  # a machine from before the stamp: the loader alone says the installer was here
+    kit.write(os.path.join(home, "size-hook.sh"), b"")
+    assert hook.refresh(stamp, at + 7200) is True and hook.refresh(stamp, at + 60) is False
 
 kit.fetch = local
 for name in kit.LIVE:  # the loader fetches the same list
