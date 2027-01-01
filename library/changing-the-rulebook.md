@@ -2,7 +2,7 @@
 
 Scope: this repository. Open when: changing a rule, proposing or prioritising a change to this repository, or setting an item's level.
 
-**One chat edits this repository** (his word, 1 January 2027: *"Yes, make this chat the only rulebook editor"*). It is the build-method CTO, the chat titled "Juku Build Method", `session_01GUR3Qbd8AkisSszWH226yA`. Three chats had changed it in one day. Every other session:
+**One chat edits this repository** (his word, 1 January 2027: *"Yes, make this chat the only rulebook editor"*). It is the build-method CTO, the chat titled "CTO", `session_01GUR3Qbd8AkisSszWH226yA`. Three chats had changed it in one day. Every other session:
 
 - **sends the change, never makes it.** A message to that chat with his exact words if they are his, what should change, and the page if known. No branch, pull request or push here.
 - **carries on meanwhile.** His words bind from the moment he says them, and no work waits for the page to catch up. What is true only for a product goes in that product's own pages, as before.
