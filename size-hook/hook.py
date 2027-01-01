@@ -75,6 +75,17 @@ def refresh(stamp, now):
     return True
 
 
+def method(here):
+    """The words every session works by. An older installed loader never fetches them, so they are fetched here."""
+    path = os.path.join(here, "method.md")
+    if not os.path.exists(path):
+        url = os.environ.get("JUKU_SIZE_HOOK_URL", "https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook")
+        subprocess.run(["curl", "-fsSL", "-m", "5", url + "/method.md", "-o", path + ".new"], check=True, capture_output=True)
+        os.replace(path + ".new", path)
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "limits.json"), encoding="utf-8") as f:
@@ -82,31 +93,44 @@ def main():
     call = json.load(sys.stdin)
     if not limits.get("on") or call.get("agent_id"):
         return
-    # Printed at a start or after a shortening, it is said to the session; before a shortening, to the summary.
-    words = {"SessionStart": "method.md", "PreCompact": "compact.md"}.get(call["hook_event_name"])
-    if words:
-        with open(os.path.join(here, words), encoding="utf-8") as f:
-            print(f.read().strip())
-        if call.get("source") == "startup":
-            refresh(os.path.expanduser("~/.claude/juku-kit.json"), time.time())
-        return
-    turn = newest_turn(call["transcript_path"])
-    if not turn:
-        return
+    event, stamp = call["hook_event_name"], os.path.expanduser("~/.claude/juku-kit.json")
     state = os.path.join(here, "seen-" + re.sub(r"\W", "", str(call.get("session_id"))) + ".json")
     try:
         with open(state, encoding="utf-8") as f:
             seen = json.load(f)
     except (OSError, ValueError):
         seen = {}
-    before = dict(seen)
-    note = warning(limits, *turn, seen)
+    before, notes, shown = dict(seen), [], None
+    # Printed at a start or after a shortening, it is said to the session; before a shortening, to the summary.
+    if event == "SessionStart":
+        if call.get("source") == "startup":
+            refresh(stamp, time.time())
+        print(method(here))
+        seen["said"] = True
+    elif event == "PreCompact":
+        seen["said"] = False  # the shortening forgets the words
+        with open(os.path.join(here, "compact.md"), encoding="utf-8") as f:
+            print(f.read().strip())
+    else:
+        # A machine from an older snapshot has no start hook: its words come with the first message instead.
+        if not seen.get("said"):
+            if "said" not in seen:
+                refresh(stamp, time.time())
+            seen["said"] = True  # once, even if it fails: a missing page must not be fetched at every step
+            try:
+                notes.append(method(here))
+            except Exception as e:
+                print(f"size hook, no method: {e!r}", file=sys.stderr)
+        turn = newest_turn(call["transcript_path"]) if os.path.exists(call["transcript_path"]) else None
+        shown = warning(limits, *turn, seen) if turn else None
+        if shown:
+            notes.append(shown)
     if seen != before:
         with open(state, "w", encoding="utf-8") as f:
             json.dump(seen, f)
-    if note:
-        print(json.dumps({"systemMessage": note, "hookSpecificOutput": {
-            "hookEventName": call["hook_event_name"], "additionalContext": note}}))
+    if notes:
+        print(json.dumps({**({"systemMessage": shown} if shown else {}), "hookSpecificOutput": {
+            "hookEventName": event, "additionalContext": "\n\n".join(notes)}}))
 
 
 if __name__ == "__main__":
