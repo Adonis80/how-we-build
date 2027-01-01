@@ -11,7 +11,7 @@ It replaces the look of 4 and 5 November 2026 (words straight on the ground with
 1. **One picture leads.** Each screen has one main thing, with the answer inside it.
 2. **Small words, few sizes.** Titles are 25, sections 18, names 16 and the rest 12 to 14. Weight and grey show importance, not size.
 3. **Space does the dividing.** Things that belong together nearly touch. Groups sit about 28 apart.
-4. **Colour always means something.** Everything else is black, white or grey. Turquoise means free or tap, gold means it needs you, red means late.
+4. **Colour always means something.** Everything else is black, white or grey. Turquoise means free. What you can tap is turquoise in dark and **blue in light**, the strong button there too (his pick, below). Gold means it needs you, red means late.
 5. **Depth comes from light.** Each layer is slightly lighter, the main picture glows softly, and the page behind blurs.
 6. **One strong button.** Other actions are coloured words.
 7. **Everything lines up.** Same margins, same icon tiles, answers down the right.
@@ -25,27 +25,29 @@ Agreed with them: money is plain ink, never gold. Solid 3D icons are for choosin
 
 Every value is in `library/juku-style.css`; a screen uses no size, gap or timing that is not. Colours come in dark, the default, and light (`data-theme="light"` or `data-look="light"`).
 
+**The tap colour** is `--j-tap-ink`: turquoise `#3DF2DC` in dark, blue `#1D53DB` in light. Light mode is his picture of 26 December 2026 (*"Adopt this light mode colour theme as our default light mode and save it to our ecosystem we defaults"*), picked on 1 January 2027 from two drawn side by side: *"The blue button colour is best save to our defaults."* Free stays turquoise in both (`--j-turq`). A screen with a colour of its own for what can be tapped takes this one.
+
 | Part | What it looks like | Class |
 |---|---|---|
-| Ground | `#000`, light `#F3F4FA`; 14px words, figures all one width | `.j-page` `.j-screen` |
-| Words | ink `#FFFDF7`, then two greys, `#D2CEC2` and `#ABA698`; light `#0B1230`, `#3D4563`, `#565E7C` | `.j-name` `.j-note` |
+| Ground | `#000`, light `#F3F3F9`; 14px words, figures all one width | `.j-page` `.j-screen` |
+| Words | ink `#FFFDF7`, then two greys, `#D2CEC2` and `#ABA698`; light `#01040A`, `#444751`, `#5D5D66` | `.j-name` `.j-note` |
 | Title | 25px, with one quiet line of 13px 4px under it | `.j-head` `.j-title` |
 | Picture | the screen's one main thing, a ring, a day, a photo; the same shape blurred 13px behind it is its glow | `.j-picture` `.j-glow` |
 | Answer | inside the picture: 40px figure, 12px words | `.j-answer` |
 | Key | a dot of 8px and a word for each colour the picture uses | `.j-key` |
 | Figures | up to three under the picture, 18px over 13px; tapping one turns the picture to it | `.j-stats` `.j-stat` |
 | Section | 28px above, an 18px heading, its action a coloured word on the right | `.j-section` `.j-section-head` |
-| Card | a group of rows on a slightly lighter layer, `#141414` in dark and `#FFF` in light, 22px corners, no lines between rows | `.j-card` |
+| Card | a group of rows on a slightly lighter layer, `#141414` in dark and `#FBFBFD` in light, 22px corners, no lines between rows | `.j-card` |
 | Row | 66px tall: icon tile, name with one quiet line, answer on the right | `.j-row` `.j-value` |
 | Icon tile | 42px, 14px corners, its colour faint behind it | `.j-tile` |
 | Icon to go somewhere | 44px, 15px corners, a 12px word under it | `.j-gos` `.j-go` |
-| Strong button | one a screen: solid, 50px tall, 16px corners | `.j-btn` |
-| Other action | a turquoise word, 44px to tap; red for a stop | `.j-act` |
-| Choice | 44px tall; the chosen one has a turquoise edge | `.j-choices` `.j-choice` |
+| Strong button | one a screen: solid, 50px tall, 16px corners; near-white in dark, blue `#1D53DB` in light | `.j-btn` |
+| Other action | a word in the tap colour, 44px to tap; red for a stop | `.j-act` |
+| Choice | 44px tall; the chosen one has an edge in the tap colour | `.j-choices` `.j-choice` |
 | Switch between views | one bar, the chosen part lighter | `.j-seg` |
-| Typed box | 50px tall, 16px words, an edge you can see; turquoise while typing | `.j-field` `.j-label` |
+| Typed box | 50px tall, 16px words, an edge you can see; the tap colour while typing | `.j-field` `.j-label` |
 | Bar | 9px, the measured part in its colour | `.j-bar` |
-| Bottom bar | one slim row of 60px, five at most; the open one's icon is turquoise; down the left side from 900px wide | `.j-nav` |
+| Bottom bar | one slim row of 60px, five at most; the open one's icon is in the tap colour; down the left side from 900px wide | `.j-nav` |
 | Sheet | rises over the page in 500ms `cubic-bezier(.22,1,.36,1)`, 30px corners | `.j-sheet` `.j-scrim` |
 | Page behind | blurred 14px, shrunk to .86, dimmed to .3, and `inert`; the three `--j-void-` values | `.j-level` |
 | Nothing here yet | an 18px line and one quiet line, the way to start under it | `.j-empty` |
