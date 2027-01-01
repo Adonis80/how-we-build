@@ -4,6 +4,15 @@ Scope: every session, a product's or this rulebook's, in either stack. Open when
 
 One lead owns a slice at a time. The pull request is the handover, and a replacement lead rebuilds what it needs from GitHub, never from a chat. At a clean checkpoint, *build* in the other stack transfers ownership — and only then: ownership moves when the pull request's latest entry is the outgoing lead's checkpoint. Otherwise the incoming lead leaves that pull request alone and selects any further work only under [Build](../HOW-WE-BUILD.md#build). Nothing is built to manage this: no switch file, no lock service, no registry, no orchestrator.
 
+**Two designs, one builder** (his direction, 1 January 2027, [Hemz-OS #583](https://github.com/Adonis80/Hemz-OS/pull/583#issuecomment-8285824500)). For a new product, one at a time. One lead is accountable and the three do not each build the whole app.
+
+1. **Brief once.** The lead writes one short page for a batch of screens: what each must do, the look, how the screens join, what done looks like. Made-up data only.
+2. **Design twice, apart.** The lead draws working screens from it; `designer-second` draws its own from the same page, on his subscription, unseen by the other. Only new or reworked screens; an accepted one stays.
+3. **Join.** The lead compares the two on ease, features, looks, every size, depth and access, and makes one. The two drafts stay out of the app, and only the joined one is published.
+4. **Build.** `coder-fast` writes most of the workings, a piece at a time, through `model-registry/build.py`, which will not send a call dearer than its cap or what is left. The lead reads each piece before keeping it, runs it, and writes prices, saved versions, sign-in and joins itself.
+5. **Nobody waits.** While the second design is out, the lead builds what is under the screens. If it has not come when they are needed, the lead's own goes up and he is told.
+6. **Money.** `build.py --balance` before a round; the round's spend goes in the pull request. No top-up, no dearer model and no second paid route without his yes. When it runs out, the lead says so and carries on with helpers.
+
 **Configured workshop order** (his ruling, 1 November 2026, quoted whole on [#295](https://github.com/Adonis80/how-we-build/pull/295): *"Cowork handles everything and it contains all of the permissions to build. And only when there is something that Cowork cannot do that code mode can, only then will we go to code mode."*). Follow the approved workshop order for the active adapter. On the original workshop route a session handles code and words alike: it attaches the repository to itself (the Mac's key is the fallback), builds on a branch, publishes a preview, and once it is approved and live proves it by the tests and the journey on phone and desktop (`HOW-WE-BUILD.md`, *The loop*), by the same pull request as everything else. Use a compatible alternate only for a missing capability and record why on the pull request. Size is not the line; what Cowork can do is. One session reaches one product's repository — one product — reads the rulebook, and writes down:
 
 ```mermaid

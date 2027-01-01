@@ -8,6 +8,7 @@ bad() { echo "FAIL: $1"; fail=1; }
 
 python3 -I size-hook/test.py || bad "size-hook: see above"
 python3 -I model-registry/resolve.py model-registry/registry.json --check || bad "model-registry/registry.json does not resolve"
+python3 -I model-registry/build.py --selftest || bad "model-registry/build.py: see above"
 python3 -I board/build.py --selftest || bad "board/build.py no longer renders the Roadmap"
 python3 -I product-reads/style-lock.py --selftest || bad "product-reads/style-lock.py: see above"
 python3 -I product-reads/style-lock.py kit . || bad "the Juku style kit: see above"

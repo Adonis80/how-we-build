@@ -1,6 +1,6 @@
 {
   "about": "The one place a model is named (decision 0008, issue #103, on the 18 September consensus in juku-library/). Every other file asks for a role. How to ask, inspect and switch: library/model-registry.md. A switch is one edit to this file, reviewed like any other change to the gate, unless the pinned reviewer tool does not know the new model: then the pin moves in both reviewers too, proved first on a full-size read (#130). The reviewer roles are decision 0008's own assignment, except that no reader is the lead's own model, and since the bake-off of 9 October 2026 (his ask that day) reviewer-main is GLM 5.3 Flash at max. reviewer-risky is whichever model approved_reviewers lists for it and its role names, read at high, on the routes its role names in order, the Console API credit first (his order of 26 December 2026: \"The rulebook should not be locked into one reviewer.\"). His ruling of 23 December 2026, that the gate reads approved reviewer roles from this file, that no one model is a permanent dependency, and that a model is replaced here without rewriting the gate, retires decision 0019's assignment of 9 October 2026 for this role; his ruling that no reader is the lead's own model stands. No other role stands behind either reviewer: when none of its routes answers, the commit stays unread, the Chairman is told at once, and the work is to find why the connection was lost and fix it. reviewer-main's effort is the Chairman's ruling of 28 September 2026, every read at max. The max-subagent role is what every product's max subagent file is set to, his ruling of the same day (library/max-subagent.md). The conversation roles (decision 0015) are held in a chat app, never called: kind conversation, an app and a picker label in place of a provider and a credential, and the assignment recorded apart from its proof (status assigned until that seat is read back; proved names the evidence). No caller sends one a request. The session seats, lead-session and assistant (his ruling of 18 November 2026, library/session-changeover.md, An assistant relays), are a working cloud session's model, set when the session is started: no caller calls them, and .claude/size.py reads the assistant's to refuse that session a write to a repository.",
-  "version": "2026-12-26.2",
+  "version": "2027-01-01.1",
   "reviewed": "2026-09-25",
   "decision": "https://github.com/Adonis80/how-we-build/issues/103",
   "providers": {
@@ -99,6 +99,20 @@
       "read_back": null,
       "checked": "2026-10-07",
       "source": "The Chairman's Juku OS Project text, the five debate seats as he gave them to the audit session (decision 0015) on 7 October 2026. A picker label is a claim until a session reads it back in the app, and a read-back proves the label, never the backend model"
+    },
+    "chatgpt-app/gpt-6.3-astra": {
+      "name": "GPT-6.3 Astra",
+      "app": "chatgpt-app",
+      "picker": "GPT-6.3 Astra",
+      "open_weight": false,
+      "status": "active",
+      "efforts": [
+        "high",
+        "max"
+      ],
+      "read_back": null,
+      "checked": "2027-01-01",
+      "source": "Named in the Chairman's direction of 1 January 2027 (Hemz-OS #583, comment 8285824500). Held on his ChatGPT subscription; the same model over OpenRouter is 8 and 40 dollars per million, so it is not called there. The label is a claim until it is read back in the app"
     },
     "claude-sonnet-5": {
       "name": "Claude Sonnet 5",
@@ -222,6 +236,28 @@
       "checked": "2026-09-25",
       "source": "https://openrouter.ai/compare/deepseek/deepseek-v4.1-flash/moonshotai/kimi-k3 by web search on 25 September 2026; efforts not checked, so none is listed; not yet called"
     },
+    "moonshotai/kimi-k3.2-flash": {
+      "name": "Kimi K3.2 Flash",
+      "provider": "openrouter",
+      "open_weight": true,
+      "licence": "unknown, not checked",
+      "status": "active",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "context_tokens": 1048576,
+      "price_usd_per_million": {
+        "input": 0.3,
+        "output": 1.2
+      },
+      "max_output_tokens": 943718,
+      "checked": "2027-01-01",
+      "source": "OpenRouter's public model, endpoint and zero-retention lists, read on 1 January 2027: three hosts (Fireworks, DigitalOcean, Modal), one price, all three on the zero-retention list"
+    },
     "qwen/qwen3.8-flash": {
       "name": "Qwen3.8 Flash",
       "provider": "openrouter",
@@ -315,10 +351,19 @@
       "use": "Final front-end and design review. No caller yet: a product UI change calls it in a later pull request."
     },
     "coder-fast": {
-      "model": "google/gemini-4-neon",
+      "model": "moonshotai/kimi-k3.2-flash",
+      "effort": "medium",
+      "fallback": null,
+      "use": "Builds most of a new product: functions, actions, joins and the chosen screens, a piece at a time, from the lead's brief (the Chairman's direction of 1 January 2027 (Hemz-OS #583, comment 8285824500); it replaces Gemini 4 Neon, which nothing called). Called by model-registry/build.py, each call under a cap in dollars. No fallback: when it is out, the lead says so. Not for risky changes to an app already live, where its own benchmark is weak."
+    },
+    "designer-second": {
+      "kind": "conversation",
+      "model": "chatgpt-app/gpt-6.3-astra",
       "effort": "high",
-      "fallback": {"model": "deepseek/deepseek-v4.1-flash", "effort": "high"},
-      "use": "Default high-volume implementation. No caller yet: the builder is a Claude or Codex session."
+      "fallback": null,
+      "status": "assigned",
+      "proved": null,
+      "use": "The second, independent design of each screen, from the same brief as the lead's and without seeing it; the lead then joins the best of both (the Chairman's direction of 1 January 2027 (Hemz-OS #583, comment 8285824500); library/two-stacks.md, *Two designs, one builder*). Assigned, not proved."
     },
     "coder-max": {
       "model": "claude-sonnet-5-5",
