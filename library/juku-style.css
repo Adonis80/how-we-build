@@ -14,7 +14,8 @@
   --j-sheen:linear-gradient(165deg,rgba(255,255,255,.085),rgba(255,255,255,0) 50%);
   --j-lift:0 14px 24px -14px rgba(0,0,0,.5); --j-lift-sheet:0 -30px 60px -20px rgba(0,0,0,.6);
   /* colour, one meaning each */
-  --j-turq:#3DF2DC;   /* free, or tap here */
+  --j-turq:#3DF2DC;   /* free */
+  --j-tap-ink:#3DF2DC;   /* tap here: turquoise in dark, blue in light (his pick, 1 January 2027) */
   --j-gold:#FFB01F;   /* it needs you */
   --j-red:#FF7B86;    /* late, or a stop */
   --j-btn:#FFFDF7; --j-btn-ink:#000;   /* the one strong button */
@@ -34,11 +35,11 @@
 }
 :root:is([data-theme="light"],[data-look="light"]){
   color-scheme:light;
-  --j-ground:#F3F4FA; --j-ink:#0B1230; --j-ink-2:#3D4563; --j-ink-3:#565E7C;
-  --j-surface:#FFF; --j-hair:rgba(20,34,84,.09); --j-track:#DDE2F2; --j-line-field:#7C839C;
+  --j-ground:#F3F3F9; --j-ink:#01040A; --j-ink-2:#444751; --j-ink-3:#5D5D66;   /* his picture of 26 December 2026, picked on 1 January 2027 */
+  --j-surface:#FBFBFD; --j-hair:#E8E8EA; --j-track:#DDE2F2; --j-line-field:#7C839C;
   --j-sheen:linear-gradient(165deg,#FFF,rgba(255,255,255,0) 60%);
   --j-lift:0 14px 24px -16px rgba(20,34,84,.3); --j-lift-sheet:0 -30px 60px -20px rgba(20,34,84,.3);
-  --j-turq:#087A6E; --j-gold:#8A5A00; --j-red:#C02440; --j-btn:#0B1230; --j-btn-ink:#FFF;
+  --j-turq:#087A6E; --j-tap-ink:#1D53DB; --j-gold:#8A5A00; --j-red:#C02440; --j-btn:#1D53DB; --j-btn-ink:#FFF;
   --j-kind-1:#2F6BEB; --j-kind-2:#0FA573; --j-kind-3:#F2A20C; --j-kind-4:#74B824; --j-kind-5:#E9579F; --j-kind-6:#31A6DE; --j-kind-7:#7C50E4;
 }
 /* a person's own text size, set in Settings */
@@ -51,7 +52,7 @@
 :where(.j-page) :where(h1,h2,h3,p,ul,ol){margin:0;padding:0;list-style:none}
 :where(.j-page) :where(button,input,select,textarea){font:inherit;color:inherit;letter-spacing:inherit}
 :where(.j-page) :where(button){background:none;border:0;padding:0;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-:where(.j-page) :focus-visible{outline:2px solid var(--j-turq);outline-offset:3px;border-radius:10px}
+:where(.j-page) :focus-visible{outline:2px solid var(--j-tap-ink);outline-offset:3px;border-radius:10px}
 .j-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* 3. THE SCREEN AND ITS LAYERS ──────────────────────────────────────── */
@@ -67,7 +68,7 @@
 .j-title{font-size:var(--j-t-title);font-weight:600;letter-spacing:-.02em;line-height:1.15}
 .j-note{font-size:var(--j-t-note);line-height:1.35;color:var(--j-ink-3)}
 .j-title+.j-note{margin-top:var(--j-near)}
-.j-back{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-turq)}
+.j-back{display:inline-flex;align-items:center;gap:6px;min-height:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-tap-ink)}
 
 /* 4. THE PICTURE: one a screen, with the answer inside ──────────────── */
 .j-picture{position:relative;display:grid;place-items:center;min-height:300px;margin-top:12px;touch-action:pan-y}
@@ -81,7 +82,7 @@
 .j-stats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:12px}
 .j-stat{display:grid;justify-items:center;align-content:center;min-height:58px;text-align:center;font-size:var(--j-t-note);line-height:1.3;color:var(--j-ink-3)}
 .j-stat b{font-size:var(--j-t-section);font-weight:600;letter-spacing:-.02em;color:var(--j-ink)}
-.j-stat[aria-pressed="true"]{color:var(--j-turq)}
+.j-stat[aria-pressed="true"]{color:var(--j-tap-ink)}
 
 /* 5. SECTIONS, CARDS, ROWS ──────────────────────────────────────────── */
 .j-section{margin-top:var(--j-between)}
@@ -102,7 +103,7 @@
 
 /* 6. THINGS YOU TAP ─────────────────────────────────────────────────── */
 .j-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;padding:0 20px;border-radius:var(--j-r-btn);background:var(--j-btn);color:var(--j-btn-ink);font-size:var(--j-t-name);font-weight:600;transition:scale var(--j-quick) var(--j-ease)}
-.j-act{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--j-tap);min-width:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-turq);white-space:nowrap}
+.j-act{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--j-tap);min-width:var(--j-tap);font-size:var(--j-t-body);font-weight:600;color:var(--j-tap-ink);white-space:nowrap}
 .j-act.is-stop{color:var(--j-red)}
 .j-btn:active,.j-go:active i,.j-choice:active{scale:.96}
 .j-gos{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:12px 6px}
@@ -111,13 +112,13 @@
 .j-go svg{width:21px;height:21px}
 .j-choices{display:flex;flex-wrap:wrap;gap:8px}
 .j-choice{min-height:var(--j-tap);padding:0 15px;border-radius:var(--j-r-tile);background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair);font-size:var(--j-t-body);font-weight:500;color:var(--j-ink-2);transition:scale var(--j-quick) var(--j-ease)}
-.j-choice:is([aria-pressed="true"],[aria-checked="true"]){color:var(--j-ink);box-shadow:inset 0 0 0 1.5px var(--j-turq)}
+.j-choice:is([aria-pressed="true"],[aria-checked="true"]){color:var(--j-ink);box-shadow:inset 0 0 0 1.5px var(--j-tap-ink)}
 .j-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:0 4px;border-radius:var(--j-r-icon);background:var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-hair)}
 .j-seg button{min-height:var(--j-tap);padding:4px 0;border-radius:var(--j-r-icon);text-align:center;font-size:var(--j-t-body);font-weight:500;color:var(--j-ink-3)}
 .j-seg :is([aria-pressed="true"],[aria-selected="true"]){color:var(--j-ink);background:linear-gradient(var(--j-hair),var(--j-hair)) content-box}
 .j-field{width:100%;min-height:50px;padding:0 14px;border:0;border-radius:var(--j-r-tile);background:var(--j-surface);box-shadow:inset 0 0 0 1px var(--j-line-field);font-size:var(--j-t-name)}
 .j-field::placeholder{color:var(--j-ink-3);opacity:1}
-.j-field:focus{outline:none;box-shadow:inset 0 0 0 2px var(--j-turq)}
+.j-field:focus{outline:none;box-shadow:inset 0 0 0 2px var(--j-tap-ink)}
 .j-label{display:block;margin-bottom:6px;font-size:var(--j-t-note);font-weight:500;color:var(--j-ink-2)}
 
 /* 7. GETTING AROUND, AND WHAT RISES ─────────────────────────────────── */
@@ -125,7 +126,7 @@
 .j-nav>*{display:grid;justify-items:center;align-content:center;gap:3px;min-height:var(--j-nav);font-size:var(--j-t-label);font-weight:500;color:var(--j-ink-3)}
 .j-nav svg{width:23px;height:23px}
 .j-nav [aria-current]{color:var(--j-ink)}
-.j-nav [aria-current] svg{color:var(--j-turq)}
+.j-nav [aria-current] svg{color:var(--j-tap-ink)}
 .j-scrim{position:absolute;z-index:4;inset:0}
 .j-sheet{position:absolute;z-index:5;inset:auto 0 0;max-height:88%;overflow-y:auto;padding:26px 20px calc(34px + env(safe-area-inset-bottom));border-radius:var(--j-r-sheet) var(--j-r-sheet) 0 0;background:var(--j-sheen),var(--j-surface);box-shadow:inset 0 1px 0 var(--j-hair),var(--j-lift-sheet);animation:j-rise var(--j-slow) var(--j-ease)}
 @keyframes j-rise{from{translate:0 100%}}
