@@ -1,0 +1,2 @@
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR/size-hook/hook.py\" || true", "timeout": 20}]}],
+ "PostToolUse": [{"hooks": [{"type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR/size-hook/hook.py\" || true", "timeout": 20}]}]}}
