@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as d:  # a builder's branch, its remote, and 
     subprocess.run(["git", "init", "-q", "-b", "one", d + "/w"], check=True)
     at = d + "/w/"
     open(at + "a", "w").write("1")
-    git("add", "a"); git("commit", "-qm", "a"); git("remote", "add", "o", d + "/r"); git("push", "-qu", "o", "one")
+    git("add", "a"); git("commit", "-qm", "a"); git("remote", "add", "origin", d + "/r"); git("push", "-q", "origin", "one"); git("checkout", "-q", "--detach")  # as a cloud session starts
     ask = lambda event, command, seen: hook.pace(event, {"cwd": at, "tool_name": "Bash", "tool_input": {"command": command}}, seen)
     open(at + "a", "w").write("2")
     assert ask("PreToolUse", many, {}) is None  # not a builders' repository
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:  # a builder's branch, its remote, and 
     seen = {}
     assert ask("PreToolUse", many, seen)[0] == "deny" and ask("PreToolUse", "node test-a.mjs", seen) is None
     assert "Built 9 minutes ago" in ask("PostToolUse", "ls", seen)[1] and ask("PostToolUse", "ls", seen) is None  # once, then every five minutes
-    git("commit", "-qam", "c"); git("push", "-q")
+    git("commit", "-qam", "c"); git("config", "--unset-all", "remote.origin.fetch"); git("push", "-q", "origin", "HEAD:one")  # the machine is not told the push went
     assert ask("PostToolUse", "ls", seen) is None and ask("PreToolUse", many, seen) is None and not seen  # pushed: the batch may run
 print("build, push, then check: ok")
 
