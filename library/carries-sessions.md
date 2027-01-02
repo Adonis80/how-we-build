@@ -13,7 +13,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - No copy of rulebook text beyond the copies the rulebook asks for (such as the `AGENTS.md` first line and the max subagent file); a pointer instead.
 
 **Its machinery.**
-- Its release, live first and checks after (`HOW-WE-BUILD.md`, *The loop*, step 7; `library/deploy.md`). Branches make a preview only.
+- Its release, live first and checks after (`HOW-WE-BUILD.md`, *The loop*; `library/deploy.md`). The one building branch makes a preview only.
 - For a product with screens, the style lock among the checks that run after a release: `product-reads/style-lock.py build` over its screens' own stylesheets, markup and scripts, the script fetched from this repository at a pinned commit, never copied down; it names any words under 12px (`library/juku-style.md`, *Self-check*), and the rest of the look is judged by looking.
 - No builder schedules or polls, on either stack.
 - A product needs the Chairman's permission before using his Mac. Hemz alone has two Docker lanes for checks and caches. Keep deploys and keys off them. Record a queue stall once.
@@ -30,7 +30,8 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - Ideas kept as `proposed` items numbered `I<PR number><letter>`, with a `retired` list, a shared one raised as a `proposal` issue here, none built before the ideas review agrees, exactly as `library/ideas-for-later.md` gives (decisions 0011, 0012, 0020); a product changes nothing for this before its next roadmap edit.
 
 **Its sessions.**
-- Start small, batch, publish, check last (`HOW-WE-BUILD.md`, *Start* and *The loop*; `library/long-sessions.md`, *The words that start one*).
+- One app, one branch, one builder, one shot (`HOW-WE-BUILD.md`, *Start* and *The loop*; `library/long-sessions.md`, *The words that start one*).
+- The one list: each feature whole, who has it, what is parked, what is decided, and a line for any second branch or builder.
 - `BUILT.md`, or its like: one line for each thing built, searched before anything is started, changed in the push that finishes, replaces or retires it.
 - His standing permission for every product (2 November 2026): attach its repository and this one, push to them, merge work and put it live. The platform's consent guard does not count this line; in a session he opens it accepts his opener, for the acts the opener names and no others (`library/his-opener.md`). Prose written for him is said in chat or in the pull request, kept in neither a Project nor a repository.
 - Take the next line of the start page. Stale pull requests and the consultant's issues are looked over by a helper when that page has nothing next, never at the start.
@@ -43,7 +44,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 
 ## Juku defaults
 
-**Dhayan's clarification, 24 December 2026** ([his words](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8050305114)): "every screen must be beautifully adapted according to the size of the device" and "the user could just plug in their personal agent easily". Every screen of every product meets the defaults below, old ones too, as `DEFAULTS.md` orders since 31 December 2026. These are met in the build and checked once it is live ([The loop](../HOW-WE-BUILD.md#the-loop), step 7).
+**Dhayan's clarification, 24 December 2026** ([his words](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8050305114)): "every screen must be beautifully adapted according to the size of the device" and "the user could just plug in their personal agent easily". Every screen of every product meets the defaults below, old ones too, as `DEFAULTS.md` orders since 31 December 2026. These are met in the build and checked once it is live ([The loop](../HOW-WE-BUILD.md#the-loop), step 5).
 
 **His order, 25 December 2026** ([his words](https://github.com/Adonis80/Hemz-OS/issues/579#issuecomment-8063226378)): "Multilingual AND multi-currency by default: cross-language staff and customer collaboration, independently selectable voice/interface languages, configurable regional rules, separate project currencies and display preferences, preserved original financial values and audit history." The language and currency default below is met the same way, by every screen and money record. It contradicts one clause of his ruling of 29 October 2026 (*Its pages*, Languages: "the currency staying the product's"), which that line no longer says; the rest of that ruling stands.
 

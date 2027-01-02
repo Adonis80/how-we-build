@@ -43,14 +43,16 @@ The goals follow the loop: the preview first, whatever is being built, sign-in a
 
 ```text
 You are the <role> for <product>, taking over from <session>.
-Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and START.md on <branch>. Nothing else yet.
+Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and the page of the feature on the product's list. Nothing else yet. The one branch: <branch>.
 His words today: "<exact words>"
 Goals, in order: 1. … 2. … 3. …
-The preview comes before any review. Search what is already built before each. Batch his messages into rounds: build whole, open once, push, tell him, start the next. The lead publishes what is saved, at most once in twenty minutes; midnight is the last of the day, never what a piece waits for. Checks and walks come after.
-
-**Why builders were slow, timed on 2 January 2027** (the last 5 to 23 minutes of three sessions). Not the size of their memory: with 187,000 to 303,000 tokens held, about a fifth of the time was the model. The rest was waiting on their own commands. Billing: 21 of 23 minutes, two runs of seven minutes each before one push, planted faults among them, minutes after being told not to. Two gaps in the rule let it happen: it gave no limit in minutes, and publishing once a day left hours to fill with checks. Both are closed in *The loop*.
+The preview comes before any review. Search what is already built before each. One feature at a time: its page filled whole, built in one shot across every screen it touches, opened once, pushed once, told to him the same minute. Checks and walks come after, in the background; one batch of mends, then the next feature.
 Decide and tell him. His alone: spending, sign-in, customer data, anything that cannot be undone.
 ```
+
+**Why builders were slow, timed on 2 January 2027** (the last 5 to 23 minutes of three sessions). Not the size of their memory: with 187,000 to 303,000 tokens held, about a fifth of the time was the model. The rest was waiting on their own commands. Billing: 21 of 23 minutes, two runs of seven minutes each before one push, planted faults among them, minutes after being told not to. Two gaps in the rule let it happen: it gave no limit in minutes, and publishing once a day left hours to fill with checks. *The loop* closes both.
+
+**Why one app stopped delivering, counted the same day.** The new Hemz app lay on 31 branches, each with its own copy of the shared parts, worked by four sessions. While each product stood alone, on 31 December, one change reached seven products in the same minute. Once they shared orders, people and money, every feature crossed branches: the switch for who takes orders needed six of them and 75 minutes from plan to preview. Two sessions built the same backup. Two pages were running old copies of a neighbour's code. 224 pushes put nothing new in the real shop. Writing was never the slow part: a whole feature is three to five minutes of it. The lead had made it worse, with more readings and tests before a push, and then with many small rounds in place of one shot. Laid together in one tree, all 15 products built in 13 seconds and came out the same as the published site, but for those two pages.
 
 ## What fills a session
 

@@ -2,7 +2,7 @@
 
 Scope: every session, a product's or this rulebook's, in either stack. Open when: choosing the lead or its effort, starting, handing over or finishing work in either stack, deciding whether a job needs code mode, or a job that needs hands.
 
-One lead owns a slice at a time. The pull request is the handover, and a replacement lead rebuilds what it needs from GitHub, never from a chat. At a clean checkpoint, *build* in the other stack transfers ownership — and only then: ownership moves when the pull request's latest entry is the outgoing lead's checkpoint. Otherwise the incoming lead leaves that pull request alone and selects any further work only under [Build](../HOW-WE-BUILD.md#build). Nothing is built to manage this: no switch file, no lock service, no registry, no orchestrator.
+One lead owns a feature at a time, on the app's one branch. The pull request is the handover, and a replacement lead rebuilds what it needs from GitHub, never from a chat. At a clean checkpoint, *build* in the other stack transfers ownership — and only then: ownership moves when the pull request's latest entry is the outgoing lead's checkpoint. Otherwise the incoming lead leaves that pull request alone and selects any further work only under [Build](../HOW-WE-BUILD.md#build). Nothing is built to manage this: no switch file, no lock service, no registry, no orchestrator.
 
 **Two designs, one builder** (his direction, 1 January 2027, [Hemz-OS #583](https://github.com/Adonis80/Hemz-OS/pull/583#issuecomment-8285824500)). For a new product, one at a time. One lead is accountable and the three do not each build the whole app.
 
