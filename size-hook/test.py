@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as home:  # an empty machine, installed twice
         s = settings(home)
         assert s["autoCompactWindow"] == 400000 and s["bashOutputMaxChars"] == 12000
         assert [len(s["hooks"][e]) for e in ("PostToolUse", "UserPromptSubmit", "PreCompact", "SessionStart")] == [2, 1, 1, 1]
-        assert sorted(os.listdir(os.path.join(home, ".claude/agents"))) == ["maker.md", "scout.md", "walker.md"]
+        assert sorted(os.listdir(os.path.join(home, ".claude/agents"))) == ["general-purpose.md", "maker.md", "scout.md", "walker.md"]
     assert kit.install(home, False) == [] and settings(home) == {} and os.listdir(os.path.join(home, ".claude/agents")) == []
 with tempfile.TemporaryDirectory() as home:  # a person's own settings and helper stay theirs, on and off
     mine = {"model": "opus", "autoCompactWindow": 900000, "hooks": {

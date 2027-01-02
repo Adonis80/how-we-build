@@ -22,7 +22,7 @@ import urllib.request
 
 URL = os.environ.get("JUKU_SIZE_HOOK_URL", "https://raw.githubusercontent.com/Adonis80/how-we-build/main/size-hook")
 SETTINGS = {"autoCompactWindow": 400000, "bashOutputMaxChars": 12000}
-HELPERS = ("scout", "maker", "walker")
+HELPERS = ("scout", "maker", "walker", "general-purpose")  # the last takes the place of the built-in one, which runs on the lead's model, the dearest
 LIVE = ("hook.py", "limits.json", "trim.py", "compact.md", "method.md")  # run.sh fetches these again while a session runs
 EVENTS = (("PostToolUse", None, ""), ("UserPromptSubmit", None, ""), ("PreCompact", None, ""),
           ("SessionStart", "startup|clear|compact", ""),
