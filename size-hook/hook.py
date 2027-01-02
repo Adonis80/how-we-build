@@ -98,11 +98,12 @@ def unsent(cwd, command):
     """Minutes since the oldest finished piece that is not pushed: 0 when only edits are, None when nothing is.
     Only where builders share one branch, which is a repository with publish.sh at its root."""
     for at in [cwd] + re.findall(r"\bcd\s+([^\s;&|]+)", command or "")[:1]:
-        git = lambda *a: subprocess.run(["git", "-C", at, *a], text=True, capture_output=True, timeout=3).stdout.strip()
+        git = lambda *a: subprocess.run(["git", "-C", at, *a], text=True, capture_output=True, timeout=5).stdout.strip()
         root = git("rev-parse", "--show-toplevel") if at and os.path.isdir(at) else ""
         if root and os.path.exists(os.path.join(root, "publish.sh")):
-            made = git("log", "--format=%ct", "@{u}..HEAD").split()
-            if made:
+            # A cloud session may stand on no branch and follow none, so: what no branch of the remote is known to hold.
+            made = git("log", "--format=%ct", "HEAD", "--not", "--remotes").split() if git("for-each-ref", "--count=1", "refs/remotes") else []
+            if made and git("rev-parse", "HEAD") not in git("ls-remote", "--heads", "origin"):
                 return max(0, int(time.time()) - int(made[-1])) // 60
             return 0 if git("status", "--porcelain", "-uno") else None
     return None
