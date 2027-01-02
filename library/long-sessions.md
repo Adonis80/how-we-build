@@ -35,6 +35,8 @@ The general helpers read up to 300,000 tokens each. None of it reached the lead,
 - A helper on the lead's model was used where `maker` or `scout` would have done. Choose by name first.
 - Two or three large outputs in a row shortened its memory three times in half an hour. Send output to a file and read the lines needed.
 
+**His words on how we build**, 2 January 2027: *"we have an understanding that we only build from one branch. Unless we have specific and justified use case for additional branches with explanations why they won't slow us down"*; *"we are to do full feature specifications and then we one-shot the next build? We do not rebuild for every small change."*; *"It should take us a few minutes max to build."*; *"I would like the option to be able to build up to 4 products in parallel. But they all don't step on each other or slow each other down."*.
+
 ## The words that start one
 
 Under 1,500 characters. The rest is on the start page, never in the message.
@@ -43,7 +45,7 @@ The goals follow the loop: the preview first, whatever is being built, sign-in a
 
 ```text
 You are the <role> for <product>, taking over from <session>.
-Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and the page of the feature on the product's list. Nothing else yet. The one branch: <branch>.
+Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and the page of the feature on the product's list. Nothing else yet. The one branch: <branch>. Your folders: <folders>; write in no other.
 His words today: "<exact words>"
 Goals, in order: 1. … 2. … 3. …
 The preview comes before any review. Search what is already built before each. One feature at a time: its page filled whole, built in one shot across every screen it touches, opened once, pushed once, told to him the same minute. Checks and walks come after, in the background; one batch of mends, then the next feature.

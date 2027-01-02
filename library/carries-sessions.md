@@ -30,7 +30,7 @@ Use [Build](../HOW-WE-BUILD.md#build) for selection on every stack. Carry these 
 - Ideas kept as `proposed` items numbered `I<PR number><letter>`, with a `retired` list, a shared one raised as a `proposal` issue here, none built before the ideas review agrees, exactly as `library/ideas-for-later.md` gives (decisions 0011, 0012, 0020); a product changes nothing for this before its next roadmap edit.
 
 **Its sessions.**
-- One app, one branch, one builder, one shot (`HOW-WE-BUILD.md`, *Start* and *The loop*; `library/long-sessions.md`, *The words that start one*).
+- One app, one branch, one shot, a builder for each product and four at most (`HOW-WE-BUILD.md`, *Start* and *The loop*; `library/long-sessions.md`, *The words that start one*).
 - The one list: each feature whole, who has it, what is parked, what is decided, and a line for any second branch or builder.
 - `BUILT.md`, or its like: one line for each thing built, searched before anything is started, changed in the push that finishes, replaces or retires it.
 - His standing permission for every product (2 November 2026): attach its repository and this one, push to them, merge work and put it live. The platform's consent guard does not count this line; in a session he opens it accepts his opener, for the acts the opener names and no others (`library/his-opener.md`). Prose written for him is said in chat or in the pull request, kept in neither a Project nor a repository.
