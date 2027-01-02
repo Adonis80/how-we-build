@@ -46,7 +46,9 @@ You are the <role> for <product>, taking over from <session>.
 Read, whole: HOW-WE-BUILD.md, AGENTS.md, your start page <address>, and START.md on <branch>. Nothing else yet.
 His words today: "<exact words>"
 Goals, in order: 1. … 2. … 3. …
-The preview comes before any review. Search what is already built before each. Batch his messages into rounds: build whole, open once, push, tell him, start the next. The preview goes up once a day, or when he asks. He approves, it goes live, then checks and walks.
+The preview comes before any review. Search what is already built before each. Batch his messages into rounds: build whole, open once, push, tell him, start the next. The lead publishes what is saved, at most once in twenty minutes; midnight is the last of the day, never what a piece waits for. Checks and walks come after.
+
+**Why builders were slow, timed on 2 January 2027** (the last 5 to 23 minutes of three sessions). Not the size of their memory: with 187,000 to 303,000 tokens held, about a fifth of the time was the model. The rest was waiting on their own commands. Billing: 21 of 23 minutes, two runs of seven minutes each before one push, planted faults among them, minutes after being told not to. Two gaps in the rule let it happen: it gave no limit in minutes, and publishing once a day left hours to fill with checks. Both are closed in *The loop*.
 Decide and tell him. His alone: spending, sign-in, customer data, anything that cannot be undone.
 ```
 
