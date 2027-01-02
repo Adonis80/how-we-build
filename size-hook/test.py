@@ -47,6 +47,32 @@ with tempfile.TemporaryDirectory() as d:  # the newest reply is read, never one 
         assert hook.newest_turn(path) == want, lines
 print("size hook: ok")
 
+many = "cd /w; ls a/test-*.mjs b/test-keep.cjs | sort -u | xargs -P5 -I{} sh -c 'node {} || echo RED'"  # the run of 2 January 2027
+assert hook.wide(many) and hook.wide("for t in test-a.mjs test-b.mjs test-c.mjs test-d.mjs; do node $t; done") and hook.wide("npm test")
+assert hook.wide("node test-a.mjs; node test-b.mjs; node test-c.mjs & node test-d.mjs")
+for fine in ("node x/test-keep.cjs", "node test-a.mjs && node test-b.mjs", "ls x/test-*.mjs; node build.mjs", "grep -rn day hosting/test-*.mjs | head; node build.mjs",
+             "git add -A; git commit -m 'tests'; git push", "node preview-site/night-day.mjs --only phone"):
+    assert not hook.wide(fine), fine
+with tempfile.TemporaryDirectory() as d:  # a builder's branch, its remote, and a feature that lies there
+    git = lambda *a, at=d + "/w", when=None: subprocess.run(["git", "-C", at, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True,
+                                                           env={**os.environ, **({"GIT_COMMITTER_DATE": when} if when else {})})
+    subprocess.run(["git", "init", "-q", "--bare", d + "/r"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "one", d + "/w"], check=True)
+    at = d + "/w/"
+    open(at + "a", "w").write("1")
+    git("add", "a"); git("commit", "-qm", "a"); git("remote", "add", "origin", d + "/r"); git("push", "-q", "origin", "one"); git("checkout", "-q", "--detach")  # as a cloud session starts
+    ask = lambda event, command, seen: hook.pace(event, {"cwd": at, "tool_name": "Bash", "tool_input": {"command": command}}, seen)
+    open(at + "a", "w").write("2")
+    assert ask("PreToolUse", many, {}) is None  # not a builders' repository
+    open(at + "publish.sh", "w").write("")
+    git("add", "publish.sh"); git("commit", "-qm", "b", when=f"{int(hook.time.time()) - 540} +0000")
+    seen = {}
+    assert ask("PreToolUse", many, seen)[0] == "deny" and ask("PreToolUse", "node test-a.mjs", seen) is None
+    assert "Built 9 minutes ago" in ask("PostToolUse", "ls", seen)[1] and ask("PostToolUse", "ls", seen) is None  # once, then every five minutes
+    git("commit", "-qam", "c"); git("config", "--unset-all", "remote.origin.fetch"); git("push", "-q", "origin", "HEAD:one")  # the machine is not told the push went
+    assert ask("PostToolUse", "ls", seen) is None and ask("PreToolUse", many, seen) is None and not seen  # pushed: the batch may run
+print("build, push, then check: ok")
+
 KEEP, WORDS = "Keep, in this order", "**How a session works here**"
 with tempfile.TemporaryDirectory() as home:  # a machine from before the words existed: no start hook, no method.md
     at = os.path.join(home, "kit")
@@ -125,7 +151,7 @@ with tempfile.TemporaryDirectory() as home:  # a person's own settings and helpe
     kit.write(own, b"my scout")
     kit.install(home, True)
     s = settings(home)
-    assert s["model"] == "opus" and s["autoCompactWindow"] == 900000 and s["hooks"]["Stop"] and "PreToolUse" not in s["hooks"]
+    assert s["model"] == "opus" and s["autoCompactWindow"] == 900000 and s["hooks"]["Stop"] and "size.py" not in json.dumps(s["hooks"]) and len(s["hooks"]["PreToolUse"]) == 1
     assert open(own).read() == "my scout"
     kit.install(home, False)
     assert settings(home) == {"model": "opus", "autoCompactWindow": 900000, "hooks": {"Stop": mine["hooks"]["Stop"]}}

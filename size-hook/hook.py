@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Says the method at a start and after each shortening (method.md), says what to keep before one
 (compact.md), tells a session how much it holds with each message and as it grows, and warns one that is
-filling up. It never blocks: it only adds a note, and
-exits 0 whatever happens.
+filling up. It holds a builder to *build, push, then check*: a wide run of tests is turned away while the
+feature lies unpushed, and a finished feature that is not pushed is called out (pace, below). Nothing else
+is ever blocked, and it exits 0 whatever happens.
 
 Limits and the off switch ("on": false) are in limits.json beside this file.
 A push to main reaches every session within about 15 minutes, new ones included.
@@ -74,6 +75,63 @@ def reading(limits, model, used, seen, asked):
     return f"Context now: {used:,} of {limit['usable']:,} tokens. Use this figure, the newest one said, in the line that ends a reply."
 
 
+TEST = re.compile(r"[\w./-]*\btests?[\w*?-]*\.(?:mjs|cjs|js|ts|py|sh)\b")
+RUNS = re.compile(r"\b(?:node|python3?|bash|sh|npx|npm|t\.sh)\b")
+FEW = 3  # named tests of what was just changed; more than that is a suite
+
+
+def wide(command):
+    """Is this a run of many tests at once? Reading, listing or searching them is not."""
+    names, parts = set(), [p for p in re.split(r"[;\n]|&&|\|\|", command)]
+    for p in parts:
+        found = set(TEST.findall(p))
+        loop = re.search(r"\bfor\s+\w+\s+in\b|\bxargs\b|\bfind\b", p)
+        if re.search(r"\bnpm (?:run )?test\b", p):
+            return True
+        if found and (loop or RUNS.search(p) and not re.match(r"\s*(?:cat|grep|ls|sed|head|tail|wc|git)\b", p)):
+            names |= found
+    runs = RUNS.search(command)
+    return bool(runs) and (len(names) > FEW or any(re.search(r"[*?]", n) for n in names))
+
+
+def unsent(cwd, command):
+    """Minutes since the oldest finished piece that is not pushed: 0 when only edits are, None when nothing is.
+    Only where builders share one branch, which is a repository with publish.sh at its root."""
+    for at in [cwd] + re.findall(r"\bcd\s+([^\s;&|]+)", command or "")[:1]:
+        git = lambda *a: subprocess.run(["git", "-C", at, *a], text=True, capture_output=True, timeout=5).stdout.strip()
+        root = git("rev-parse", "--show-toplevel") if at and os.path.isdir(at) else ""
+        if root and os.path.exists(os.path.join(root, "publish.sh")):
+            # A cloud session may stand on no branch and follow none, so: what no branch of the remote is known to hold.
+            made = git("log", "--format=%ct", "HEAD", "--not", "--remotes").split() if git("for-each-ref", "--count=1", "refs/remotes") else []
+            if made and git("rev-parse", "HEAD") not in git("ls-remote", "--heads", "origin"):
+                return max(0, int(time.time()) - int(made[-1])) // 60
+            return 0 if git("status", "--porcelain", "-uno") else None
+    return None
+
+
+def pace(event, call, seen):
+    """('deny' or 'say', the words), or None."""
+    command = str((call.get("tool_input") or {}).get("command", ""))
+    if event == "PreToolUse":
+        if wide(command) and unsent(call.get("cwd"), command) is not None:
+            return "deny", ("Build, push, then check (HOW-WE-BUILD.md, The loop). This feature is not pushed yet, so the suites wait: "
+                            "use its main thing once, run at most three named tests of what you changed, push, and run publish.sh in the "
+                            "background. Then a helper runs the whole batch while you build the next feature; a helper is not stopped here.")
+        return None
+    if event != "PostToolUse" or call.get("tool_name") != "Bash":
+        return None
+    late = unsent(call.get("cwd"), command)
+    if not late or late < 3:
+        seen.pop("late", None)
+        return None
+    if late - seen.get("late", -5) < 5:
+        return None
+    seen["late"] = late
+    return "say", (f"Built {late} minutes ago and still only on this machine. Push it now and run publish.sh in the background. What you are "
+                   "still proving or mending goes on the list for the one batch after it is up: the preview holds no real customer, so a "
+                   "fault found there harms nobody. Only a live database, real customers' details or spending waits for a reading first.")
+
+
 def refresh(stamp, now):
     """A cloud machine may start from a snapshot up to two days old, installer and all. When what is
     here was not put in within the hour, the installer on main runs again, behind the session.
@@ -117,6 +175,11 @@ def main():
     except (OSError, ValueError):
         seen = {}
     before, notes, shown = dict(seen), [], None
+    if event == "PreToolUse":
+        said = pace(event, call, seen)
+        if said:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "permissionDecision": said[0], "permissionDecisionReason": said[1]}}))
+        return
     # Printed at a start or after a shortening, it is said to the session; before a shortening, to the summary.
     if event == "SessionStart":
         if call.get("source") == "startup":
@@ -142,6 +205,12 @@ def main():
         said = reading(limits, *turn, seen, event == "UserPromptSubmit") if turn else None
         if shown or said:
             notes.append(shown or said)  # the warning carries the size too
+        try:
+            slow = pace(event, call, seen)
+        except Exception as e:
+            slow = print(f"size hook, no pace: {e!r}", file=sys.stderr)
+        if slow:
+            notes.append(slow[1])
     if seen != before:
         with open(state, "w", encoding="utf-8") as f:
             json.dump(seen, f)
